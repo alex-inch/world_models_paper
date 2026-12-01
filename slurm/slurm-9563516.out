@@ -1,0 +1,73 @@
+2026-12-01 09:03:47.133 | INFO     | __main__:main:384 - Using JAX devices: [CudaDevice(id=0)]
+wandb: [wandb.login()] Loaded credentials for https://api.forge.coreweave.com from /home/pemb7576/.netrc.
+wandb: Currently logged in as: alex-inch (alex-inch-ori) to https://api.forge.coreweave.com. Use `wandb login --relogin` to force relogin
+wandb: setting up run v3mu7tnn
+wandb: Tracking run with wandb version 0.31.0
+wandb: Run data is saved locally in /data/engs-a2i/pemb7576/world_models_paper/wandb/run-20261201_090354-v3mu7tnn
+wandb: Run `wandb offline` to turn off syncing.
+wandb: Syncing run arc-9563516-long
+wandb: ⭐️ View project at https://forge.coreweave.com/wandb/alex-inch-ori/dreamer-reimplementation
+wandb: 🚀 View run at https://forge.coreweave.com/wandb/alex-inch-ori/dreamer-reimplementation/runs/v3mu7tnn
+2026-12-01 09:03:56.667 | INFO     | __main__:main:388 - Beginning training run with args:
+{'name': 'arc-9563516-long',
+ 'cfg': {'num_latent_classes': 32,
+         'num_latent_dists': 32,
+         'action_dim': 3,
+         'wm_hidden_dim': 1024,
+         'observation_type': 'image',
+         'img_height': 64,
+         'img_width': 64,
+         'img_channels': 3,
+         'activation': 'elu',
+         'kl_alpha': 0.8,
+         'kl_beta': 0.1,
+         'td_lambda': 0.95,
+         'agent_hidden_dim': 100,
+         'discount': 0.997,
+         'reward_encoding_bins': 127,
+         'reward_encoding_max_exp': 9,
+         'actor_entropy_weight': 0.0003,
+         'return_scale_decay': 0.99,
+         'dtype': 'bfloat16',
+         'state_dim': None,
+         'state_embed_dim': 128,
+         'state_hidden_dim': 128,
+         'symlog_states': True,
+         'action_low': -1.0,
+         'action_high': 1.0},
+ 'backend': 'cuda',
+ 'seed': 20,
+ 'num_envs': 8,
+ 'env_id': 'CarRacing-v3',
+ 'registration_module': None,
+ 'max_episode_steps': None,
+ 'total_steps': 1600000,
+ 'replay_capacity': 100000,
+ 'batch_size': 32,
+ 'seq_length': 64,
+ 'learning_starts': 8000,
+ 'train_every': 8,
+ 'updates_per_train': 64,
+ 'wm_lr': 0.0001,
+ 'actor_lr': 4e-05,
+ 'critic_lr': 0.0001,
+ 'imagination_horizon': 15,
+ 'log_every': 1000,
+ 'eval_every': 80000,
+ 'checkpoint_every': 40000,
+ 'num_eval_episodes': 64,
+ 'checkpoint_dir': 'experiments/dreamer/checkpoints',
+ 'debug': False}
+2026-12-01 09:03:56.667 | INFO     | __main__:main:391 - Using optimised CarRacing renderer for training and in-run evaluation
+2026-12-01 09:05:38.864 | INFO     | __main__:train:280 - world_model: 15,051,619 trainable parameters
+2026-12-01 09:05:38.864 | INFO     | __main__:train:280 - actor: 215,606 trainable parameters
+2026-12-01 09:05:38.864 | INFO     | __main__:train:280 - critic: 215,101 trainable parameters
+2026-12-01 09:05:39.351 | INFO     | __main__:train:287 - Saving model checkpoints in experiments/dreamer/checkpoints/v3mu7tnn
+2026-12-01 10:48:17.967 | INFO     | __main__:eval_step:214 - Beginning eval step
+2026-12-01 10:48:18.717 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-12-01 10:50:33.597 | INFO     | __main__:eval_step:224 - Eval step completed with mean return 547.46
+2026-12-01 12:43:35.624 | INFO     | __main__:eval_step:214 - Beginning eval step
+2026-12-01 12:43:35.634 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-12-01 12:44:48.474 | INFO     | __main__:eval_step:224 - Eval step completed with mean return 863.18
