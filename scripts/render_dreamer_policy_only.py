@@ -13,12 +13,11 @@ import jax.numpy as jnp
 import numpy as np
 from flax import nnx
 from PIL import Image
-
-from dreamer.buffer import choose_action
-from dreamer.checkpoints import load_checkpoint
-from wm.utils.obs import crop_obs, normalise_obs
-
 from render_dreamer_policy import encode_video, prediction_panels
+
+from dreamer.checkpoints import load_checkpoint
+from dreamer.policy import choose_action
+from wm.utils.obs import crop_obs, normalise_obs
 
 
 @nnx.jit

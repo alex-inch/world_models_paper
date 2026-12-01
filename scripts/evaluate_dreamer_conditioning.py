@@ -8,8 +8,8 @@ import jax
 import numpy as np
 
 from dreamer.checkpoints import load_checkpoint
-from dreamer.conditioning import CONTEXTS, collect_conditioning
-from dreamer.divergence import bootstrap_curve_mean
+from dreamer_analysis.conditioning import CONTEXTS, collect_conditioning
+from dreamer_analysis.divergence import bootstrap_curve_mean
 
 
 def main(checkpoint: Path, output: Path, num_episodes: int = 64, num_envs: int = 8,

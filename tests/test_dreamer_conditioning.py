@@ -5,10 +5,10 @@ import numpy as np
 from flax import nnx
 
 from dreamer.actor_critic import Actor
-from dreamer.conditioning import (
+from dreamer_analysis.conditioning import (
     collect_conditioning, condition_recording, forecast_step, imagine_step,
 )
-from dreamer.divergence import observe
+from dreamer_analysis.divergence import observe
 from dreamer.wm import DreamerConfig, DreamerWM
 from wm.utils.obs import normalise_obs
 
@@ -105,7 +105,7 @@ class ShortImageEnv(gym.Env):
 
 
 def test_common_forecast_origin_and_terminal_observation_mask(monkeypatch):
-    import dreamer.conditioning as conditioning
+    import dreamer_analysis.conditioning as conditioning
 
     envs = gym.vector.SyncVectorEnv([ShortImageEnv, ShortImageEnv])
     monkeypatch.setattr(conditioning.gym, "make_vec", lambda *args, **kwargs: envs)

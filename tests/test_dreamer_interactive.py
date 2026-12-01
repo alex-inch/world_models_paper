@@ -8,8 +8,8 @@ import pytest
 from flax import nnx
 
 from dreamer.actor_critic import Actor
-from dreamer.inspection import load_recording
-from dreamer.interactive import InspectorSession
+from dreamer_analysis.inspection import load_recording
+from dreamer_analysis.interactive import InspectorSession
 from dreamer.wm import DreamerConfig, DreamerWM
 
 
@@ -53,6 +53,8 @@ def models():
         agent_hidden_dim=8,
         discount=0.8,
         td_lambda=0.7,
+        action_low=tuple(DrivingEnv.action_space.low),
+        action_high=tuple(DrivingEnv.action_space.high),
     )
     return {
         "world_model": DreamerWM(config, rngs=nnx.Rngs(0)),
@@ -218,7 +220,7 @@ def test_actor_whiskers_use_truncated_std_and_pygame_controls_drive_real_steps(
     monkeypatch.setenv("SDL_AUDIODRIVER", "dummy")
     import pygame
 
-    from dreamer.interactive_viewer import (
+    from dreamer_analysis.interactive_viewer import (
         InspectorControls,
         InspectorRenderer,
         run_inspector,

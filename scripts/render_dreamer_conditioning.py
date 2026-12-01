@@ -14,8 +14,8 @@ from matplotlib import font_manager
 from PIL import Image, ImageDraw, ImageFont
 
 from dreamer.checkpoints import load_checkpoint
-from dreamer.conditioning import CONTEXTS, condition_recording, imagine_step
-from dreamer.inspection import frames_to_uint8
+from dreamer_analysis.conditioning import CONTEXTS, condition_recording, imagine_step
+from dreamer_analysis.inspection import frames_to_uint8
 
 INK = "#343633"
 PAPER = "#F7F4EB"

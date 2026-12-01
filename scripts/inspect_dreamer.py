@@ -5,7 +5,7 @@ import gymnasium as gym
 from loguru import logger
 
 from dreamer.checkpoints import load_checkpoint
-from dreamer.inspection import analyse_episode, record_episode, save_recording
+from dreamer_analysis.inspection import analyse_episode, record_episode, save_recording
 
 
 def main(

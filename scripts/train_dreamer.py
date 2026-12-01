@@ -1,4 +1,8 @@
-from dataclasses import asdict
+from collections.abc import Mapping
+from contextlib import closing
+from dataclasses import asdict, replace
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 from pprint import pformat
 from time import perf_counter
@@ -8,27 +12,20 @@ import chex
 import gymnasium as gym
 import jax
 import jax.numpy as jnp
-import optax
-from einops import rearrange
+import numpy as np
 from flax import nnx
-from jax import Array
+from jaxtyping import UInt8
 from loguru import logger
 
 import wandb
-from dreamer.actor_critic import Actor, Critic
-from dreamer.buffer import (
-    BufferState,
-    collect_new_rollouts,
-    get_batch,
-    init_buffer,
-    refresh_model_states,
-)
+from dreamer import Dreamer, DreamerConfig
+from dreamer.actor_critic import Actor
 from dreamer.checkpoints import save_checkpoint
-from dreamer.diagnostics import evaluate_rollouts, new_episode_cumulative_rewards
-from dreamer.training import actor_objective, critic_objective, wm_objective
+from dreamer_analysis.diagnostics import EvalRollouts, evaluate_rollouts
+from dreamer.policy import choose_action
 from dreamer.wm import DreamerBatch, DreamerWM
-from dreamer.wm.config import DreamerConfig
 from wm.envs import CONTROLLER_TRAINING_ENV_SPEC
+from wm.utils.obs import crop_obs, normalise_obs
 
 
 @chex.dataclass(frozen=True)  # freeze so it's hashable
@@ -37,179 +34,87 @@ class TrainArgs:
     name: str
     cfg: DreamerConfig
     backend: Literal["mps", "cpu", "cuda"] | None = None
+
     # Env config
     seed: int = 20
     num_envs: int = 8
     env_id: str = "CarRacing-v3"
+    registration_module: str | None = None
+    max_episode_steps: int | None = None
+
     # Training hparams
-    buffer_size: int = 100
-    outer_train_steps: int = 100
+    total_steps: int = 800_000
+    replay_capacity: int = 100_000
     batch_size: int = 16
     seq_length: int = 25
+    learning_starts: int = 1_000
+    train_every: int = 1  # vector env steps between training calls
+    updates_per_train: int = 1
     wm_lr: float = 1e-4
     actor_lr: float = 4e-5
     critic_lr: float = 1e-4
-    adamw_eps: float = 1e-5
-    collect_interval: int = 100
     imagination_horizon: int = 15
-    steps_per_eval: int = 1
-    steps_per_checkpoint: int = 2
+
+    # Eval, checkpointing & debugging
+    log_every: int = 1_000  # intervals count total env transitions
+    eval_every: int = 10_000
+    checkpoint_every: int = 20_000
     num_eval_episodes: int = 64
     checkpoint_dir: str = "experiments/dreamer/checkpoints"
     debug: bool = False
-    profile: bool = False
 
 
-wm_value_and_grad = nnx.value_and_grad(wm_objective, has_aux=True)
-actor_value_and_grad = nnx.value_and_grad(actor_objective, has_aux=True)
-critic_value_and_grad = nnx.value_and_grad(critic_objective)
+def image_observation(
+    observation: UInt8[np.ndarray, "H W C"],
+) -> UInt8[np.ndarray, "64 64 3"]:
+    # Keep images as uint8 in host replay; Dreamer normalises to [-0.5, 0.5] on-device.
+    return crop_obs(observation)
 
 
-@nnx.jit(
-    donate_argnames=[
-        "wm",
-        "wm_optim",
-        "actor",
-        "actor_optim",
-        "critic",
-        "critic_optim",
-        "target_critic",
-        "replay_buffer",
-    ],
-    static_argnames="args",
-)
-def model_learning_step(
-    wm: DreamerWM,
-    wm_optim: nnx.Optimizer,
-    actor: Actor,
-    actor_optim: nnx.Optimizer,
-    critic: Critic,
-    critic_optim: nnx.Optimizer,
-    target_critic: Critic,
-    replay_buffer: BufferState,
-    args: TrainArgs,
-    key: Array,
-):
-    batch_key, imagination_key = jax.random.split(key)
-    batch, ctxt = get_batch(replay_buffer, args.batch_size, args.seq_length, batch_key)
+def make_env(args: TrainArgs) -> gym.Env:
+    if args.registration_module is not None:
+        import_module(args.registration_module)
 
-    # World model learning
-    # TODO: attach initial state to the batch
-    initial_state = ctxt.initial_state
-    (wm_loss, (wm_sub_losses, model_states)), wm_grads = wm_value_and_grad(
-        wm, batch, initial_state
+    # For CarRacing, use the alternative renderer without fonts (much faster on ARC)
+    env_id = (
+        CONTROLLER_TRAINING_ENV_SPEC if args.env_id == "CarRacing-v3" else args.env_id
     )
-    wm_optim.update(wm, wm_grads)
+    env = gym.make(env_id, max_episode_steps=args.max_episode_steps)
 
-    # Behaviour learning
-    # Note - to keep the stored RSSM states fresh, we update the buffer with whatever we've computed.
-    # Also remove the posterior for the imagination training
-    replay_buffer = refresh_model_states(replay_buffer, ctxt, model_states)
-    model_states = model_states.replace(posterior=None)
+    if args.cfg.observation_type == "image":
+        env = gym.wrappers.TransformObservation(
+            env,
+            image_observation,
+            gym.spaces.Box(0, 255, (64, 64, 3), dtype=np.uint8),
+        )
+    return env
 
-    # Concat the batch and time dimensions. We'll run the actor in imagination across
-    # all of these in parallel.
-    initial_states = jax.tree.map(
-        lambda x: rearrange(x, "B T ... -> (B T) ..."), model_states
-    )
-    aux, actor_grads = actor_value_and_grad(
-        actor,
-        target_critic,
-        wm,
-        initial_states,
-        horizon=args.imagination_horizon,
-        key=imagination_key,
-    )
-    actor_optim.update(actor, actor_grads)
-    actor_loss, (actor_losses, critic_data) = aux
-    states, targets, weights = critic_data
 
-    critic_loss, critic_grads = critic_value_and_grad(critic, states, targets, weights)
-    critic_optim.update(critic, critic_grads)
-
-    # Update the target network
-    nnx.update(
-        target_critic,
-        optax.incremental_update(
-            new_tensors=nnx.state(critic, nnx.Param),
-            old_tensors=nnx.state(target_critic, nnx.Param),
-            step_size=0.02,
-        ),
+def make_envs(args: TrainArgs) -> gym.vector.AsyncVectorEnv:
+    factory = partial(make_env, args)
+    return gym.vector.AsyncVectorEnv(
+        [factory] * args.num_envs,
+        context="spawn",
+        autoreset_mode=gym.vector.AutoresetMode.DISABLED,
     )
 
-    # Some bookkeeping variables to track training
-    metrics = {
-        # WM Variables
-        "wm/losses/loss": wm_loss,
-        "wm/losses/image_loss": wm_sub_losses.image_loss,
-        "wm/losses/reward_loss": wm_sub_losses.reward_loss,
-        "wm/losses/continue_loss": wm_sub_losses.continue_loss,
-        "wm/losses/kl_loss": wm_sub_losses.kl_loss,
-        "wm/grad_norm": optax.tree.norm(wm_grads),
-        "wm/grad_max": optax.tree.norm(wm_grads, jnp.inf),
-        # Actor Critic Variables
-        "ac/target_mean": targets.mean(),
-        "ac/actor/loss": actor_loss,
-        "ac/actor/reward_loss": actor_losses.reward_loss,
-        "ac/actor/entropy_loss": actor_losses.entropy_loss,
-        "ac/actor/grad_norm": optax.tree.norm(actor_grads),
-        "ac/actor/grad_max": optax.tree.norm(actor_grads, jnp.inf),
-        "ac/critic/loss": critic_loss,
-        "ac/critic/grad_norm": optax.tree.norm(critic_grads),
-        "ac/critic/grad_max": optax.tree.norm(critic_grads, jnp.inf),
-    }
 
-    return metrics, replay_buffer
-
-
-def eval_step(
-    envs: gym.vector.VectorEnv,
-    world_model: DreamerWM,
-    actor: Actor,
-    critic: Critic,
-    target_critic: Critic,
-    num_eps: int,
-    fps: int = 10,
-    imagination_horizon: int = 15,
-    fixed_batch: DreamerBatch | None = None,
-):
-    logger.info("Beginning eval step")
-    world_model = nnx.clone(world_model, arrays=True)
-    nnx.reseed(world_model, default=500_000)
-    key = jax.random.key(500_000)  # Fixed seed for all eval renders
-    collection_key, imagination_key = jax.random.split(key)
-    buffer = init_buffer(capacity=num_eps, cfg=world_model.cfg)
-    buffer = collect_new_rollouts(
-        buffer, envs, world_model, actor, num_eps=num_eps, key=collection_key
-    )
-
-    metrics, fixed_batch = evaluate_rollouts(
-        buffer,
-        world_model,
-        actor,
-        critic,
-        target_critic,
-        imagination_key,
-        fps=fps,
-        imagination_horizon=imagination_horizon,
-        fixed_batch=fixed_batch,
-    )
-    logger.info(
-        f"Eval step completed with mean return {metrics['eval/return_mean']:.2f}"
-    )
-    return metrics, fixed_batch
-
-
-def setup_logging(args: TrainArgs):
+def setup_logging(args: TrainArgs) -> tuple[TrainArgs, wandb.Run]:
     if args.debug:  # also disables wandb logging
         logger.warning("Running in debug mode.")
-        args = args.replace(  # pyrefly: ignore[missing-attribute]
-            outer_train_steps=1,
-            collect_interval=1,
-            batch_size=3,
-            seq_length=5,
-            num_envs=2,
-            num_eval_episodes=2,
+        args = replace(
+            args,
+            total_steps=6,
+            num_envs=1,
+            batch_size=1,
+            seq_length=2,
+            learning_starts=2,
+            train_every=1,
+            updates_per_train=1,
+            eval_every=6,
+            checkpoint_every=6,
+            num_eval_episodes=1,
+            max_episode_steps=6,
         )
 
     # WANDB setup
@@ -219,211 +124,364 @@ def setup_logging(args: TrainArgs):
         config=asdict(args),
         mode="disabled" if args.debug else "online",
     )
-    run.define_metric("train_step")
-    run.define_metric("wm/*", step_metric="train_step")
-    run.define_metric("ac/*", step_metric="train_step")
-    run.define_metric("eval/*", step_metric="train_step")
+    run.define_metric("env_steps")
+    run.define_metric("*", step_metric="env_steps")
     return args, run
 
 
-def train(args: TrainArgs, envs: gym.vector.VectorEnv, run: wandb.Run):
-    replay_buffer = init_buffer(capacity=args.buffer_size, cfg=args.cfg)
+def _collect_image_rollouts(
+    envs: gym.vector.VectorEnv,
+    world_model: DreamerWM,
+    actor: Actor,
+    num_eps: int,
+    horizon: int,
+    key: jax.Array,
+) -> EvalRollouts:
+    """Collect fixed-length image rollouts for diagnostic evaluation."""
+    num_envs = envs.num_envs
+    cfg = world_model.cfg
+    dtype = cfg.dtype
+    seq_len = horizon + 1
 
-    # Init the models and their optimisers
-    # fmt: off
-    wm           = DreamerWM(cfg=args.cfg, rngs=nnx.Rngs(args.seed + 1))
-    actor        = Actor(cfg=args.cfg,     rngs=nnx.Rngs(args.seed + 2))
-    critic       = Critic(cfg=args.cfg,    rngs=nnx.Rngs(args.seed + 3))
-    target_critic = nnx.clone(critic, arrays=True) # slow version of the critic
+    obs_chunks: list[np.ndarray] = []
+    act_chunks: list[np.ndarray] = []
+    reward_chunks: list[np.ndarray] = []
+    cont_chunks: list[np.ndarray] = []
 
-    wm_tx = optax.chain(
-        optax.transforms.adaptive_grad_clip(0.3),
-        optax.adamw(args.wm_lr, eps=args.adamw_eps),
-    )
-    wm_optim     = nnx.Optimizer(wm,     tx=wm_tx, wrt=nnx.Param)
-    actor_tx = optax.chain(
-        optax.transforms.adaptive_grad_clip(0.3),
-        optax.adamw(args.actor_lr, eps=args.adamw_eps),
-    )
-    actor_optim  = nnx.Optimizer(actor,  tx=actor_tx, wrt=nnx.Param)
-    critic_tx = optax.chain(
-        optax.transforms.adaptive_grad_clip(0.3),
-        optax.adamw(args.critic_lr, eps=args.adamw_eps),
-    )
-    critic_optim = nnx.Optimizer(critic, tx=critic_tx, wrt=nnx.Param)
-    # fmt: on
+    for _ in range(0, num_eps, num_envs):
+        reset_key, key = jax.random.split(key)
+        seed = int(jax.random.randint(reset_key, (), 0, np.iinfo(np.int32).max))
+        obs, _ = envs.reset(seed=seed)
+        image = normalise_obs(obs) - 0.5
 
+        rollout_obs = np.zeros((num_envs, seq_len, *image.shape[1:]), dtype=dtype)
+        rollout_acts = np.zeros((num_envs, seq_len, cfg.action_dim), dtype=dtype)
+        rollout_conts = np.zeros((num_envs, seq_len), dtype=dtype)
+        rollout_rewards = np.zeros((num_envs, seq_len), dtype=np.float32)
+
+        rollout_obs[:, 0] = image
+        rollout_conts[:, 0] = 1
+        carry = world_model.rssm.initialize_state(num_envs)
+        prev_action = jnp.zeros((num_envs, cfg.action_dim), dtype=dtype)
+        is_first = jnp.ones(num_envs, dtype=jnp.bool_)
+
+        for t in range(1, seq_len):
+            subkey, key = jax.random.split(key)
+            carry, acts = choose_action(
+                world_model,
+                actor,
+                carry,
+                jnp.asarray(image),
+                prev_action,
+                is_first,
+                subkey,
+            )
+            acts_np = np.asarray(acts, dtype=np.float32)
+            obs, rewards, terminated, truncated, _ = envs.step(acts_np)
+            image = normalise_obs(obs) - 0.5
+
+            done = terminated | truncated
+            rollout_obs[:, t] = image
+            rollout_acts[:, t] = acts_np
+            rollout_rewards[:, t] = rewards
+            rollout_conts[:, t] = ~done
+            prev_action = jnp.asarray(acts_np, dtype=dtype)
+
+            if (
+                done.any()
+                and t < horizon
+                and getattr(envs, "autoreset_mode", None)
+                == gym.vector.AutoresetMode.DISABLED
+            ):
+                obs, _ = envs.reset(options={"reset_mask": done})
+                image = normalise_obs(obs) - 0.5
+                is_first = jnp.asarray(done, dtype=jnp.bool_)
+            else:
+                is_first = jnp.zeros(num_envs, dtype=jnp.bool_)
+
+        obs_chunks.append(rollout_obs)
+        act_chunks.append(rollout_acts)
+        reward_chunks.append(rollout_rewards)
+        cont_chunks.append(rollout_conts)
+
+    return EvalRollouts(
+        obs=jnp.asarray(np.concatenate(obs_chunks, axis=0)[:num_eps]),
+        acts=jnp.asarray(np.concatenate(act_chunks, axis=0)[:num_eps]),
+        rewards=jnp.asarray(np.concatenate(reward_chunks, axis=0)[:num_eps]),
+        conts=jnp.asarray(np.concatenate(cont_chunks, axis=0)[:num_eps]),
+    )
+
+
+def _eval_image_rollouts(
+    agent: Dreamer,
+    envs: gym.vector.VectorEnv,
+    args: TrainArgs,
+    seed: int,
+    fixed_batch: DreamerBatch | None,
+) -> tuple[Mapping[str, object], DreamerBatch | None]:
+    # Clone and reseed the world model so eval renders are deterministic
+    world_model = nnx.clone(agent.world_model, arrays=True)
+    nnx.reseed(world_model, default=seed)
+    collection_key, imagination_key = jax.random.split(jax.random.key(seed))
+
+    horizon = args.max_episode_steps or 1000
+    rollouts = _collect_image_rollouts(
+        envs,
+        world_model,
+        agent.actor,
+        num_eps=args.num_eval_episodes,
+        horizon=horizon,
+        key=collection_key,
+    )
+
+    return evaluate_rollouts(
+        rollouts,
+        world_model,
+        agent.actor,
+        agent.critic,
+        agent.target_critic,
+        imagination_key,
+        imagination_horizon=args.imagination_horizon,
+        fixed_batch=fixed_batch,
+    )
+
+
+def _eval_state_rollouts(
+    agent: Dreamer,
+    envs: gym.vector.VectorEnv,
+    args: TrainArgs,
+    seed: int,
+) -> dict[str, float]:
+    # Use a fresh evaluator so eval memory and RNG stay separate from training
+    evaluator = Dreamer.from_env(
+        envs, config=agent.config, learning_starts=0, seed=seed
+    )
+    nnx.update(evaluator.world_model, nnx.state(agent.world_model))
+    nnx.update(evaluator.actor, nnx.state(agent.actor))
+    nnx.reseed(evaluator.world_model, default=seed)
+
+    observations, _ = envs.reset(seed=seed)
+    first = np.ones(envs.num_envs, dtype=bool)
+    episode_returns = np.zeros(envs.num_envs)
+    returns: list[float] = []
+
+    while len(returns) < args.num_eval_episodes:
+        actions = evaluator.predict(observations, is_first=first)
+        observations, rewards, terminated, truncated, _ = envs.step(np.asarray(actions))
+        episode_returns += rewards
+
+        first = terminated | truncated
+        if first.any():
+            returns.extend(episode_returns[first].tolist())
+            episode_returns[first] = 0
+            observations, _ = envs.reset(options={"reset_mask": first})
+
+    values = np.asarray(returns[: args.num_eval_episodes])
+    return {
+        "eval/return_mean": float(values.mean()),
+        "eval/return_median": float(np.median(values)),
+        "eval/return_std": float(values.std()),
+    }
+
+
+def eval_step(
+    agent: Dreamer,
+    envs: gym.vector.VectorEnv,
+    args: TrainArgs,
+    fixed_batch: DreamerBatch | None = None,
+) -> tuple[Mapping[str, object], DreamerBatch | None]:
+    logger.info("Beginning eval step")
+    seed = args.seed + 500_000  # fixed seed offset for eval
+
+    if agent.config.observation_type == "image":
+        metrics, fixed_batch = _eval_image_rollouts(
+            agent, envs, args, seed, fixed_batch
+        )
+    else:
+        metrics = _eval_state_rollouts(agent, envs, args, seed)
+
+    logger.info(
+        f"Eval step completed with mean return {metrics['eval/return_mean']:.2f}"
+    )
+    return metrics, fixed_batch
+
+
+def checkpoint(
+    agent: Dreamer, args: TrainArgs, run: wandb.Run, started: float, root: Path
+) -> None:
+    models: dict[str, nnx.Module] = {
+        "world_model": agent.world_model,
+        "actor": agent.actor,
+        "critic": agent.critic,
+        "target_critic": agent.target_critic,
+    }
+    metadata = {
+        "train_args": asdict(args),
+        "wandb_run_id": run.id,
+        "train_step": agent.gradient_steps,
+        "env_steps": agent.env_steps,
+        "elapsed_seconds": perf_counter() - started,
+    }
+    save_checkpoint(root / f"{agent.env_steps:08d}", models, agent.config, metadata)
+
+
+def train(
+    args: TrainArgs,
+    envs: gym.vector.VectorEnv,
+    eval_envs: gym.vector.VectorEnv,
+    run: wandb.Run,
+) -> Dreamer:
+    # Initialise the agent
+    agent = Dreamer.from_env(
+        envs,
+        config=args.cfg,
+        seed=args.seed,
+        replay_capacity=args.replay_capacity,
+        batch_size=args.batch_size,
+        sequence_length=args.seq_length,
+        imagination_horizon=args.imagination_horizon,
+        learning_starts=args.learning_starts,
+        wm_lr=args.wm_lr,
+        actor_lr=args.actor_lr,
+        critic_lr=args.critic_lr,
+    )
+
+    # Log trainable parameter counts
     parameter_counts = {
         name: sum(p.size for p in jax.tree.leaves(nnx.state(model, nnx.Param)))
-        for name, model in (("world_model", wm), ("actor", actor), ("critic", critic))
+        for name, model in (
+            ("world_model", agent.world_model),
+            ("actor", agent.actor),
+            ("critic", agent.critic),
+        )
     }
     for name, count in parameter_counts.items():
         logger.info(f"{name}: {count:,} trainable parameters")
     run.config.update({"parameter_counts": parameter_counts})
 
-    models = {
-        "world_model": wm,
-        "actor": actor,
-        "critic": critic,
-        "target_critic": target_critic,
-    }
-    checkpoint_root = Path(args.checkpoint_dir) / run.id
-    checkpoint_metadata = {
-        "train_args": asdict(args),
-        "wandb_run_id": run.id,
-        "train_step": 0,
-        "env_steps": 0,
-        "elapsed_seconds": 0.0,
-    }
-    save_checkpoint(checkpoint_root / "00000000", models, args.cfg, checkpoint_metadata)
-    logger.info(f"Saving model checkpoints in {checkpoint_root}")
-    last_checkpoint_step = 0
-    train_step = 0
-    fixed_eval_batch = None
+    # Initial checkpoint & loop bookkeeping
     started = perf_counter()
-    key = jax.random.key(args.seed)
+    checkpoint_root = Path(args.checkpoint_dir) / run.id
+    checkpoint(agent, args, run, started, checkpoint_root)
+    logger.info(f"Saving model checkpoints in {checkpoint_root}")
 
-    # Train loop
-    for outer_step in range(args.outer_train_steps):
-        # Environment Interaction
-        action_key, key = jax.random.split(key)
+    observations, _ = envs.reset(seed=args.seed)
+    episode_returns = np.zeros(envs.num_envs)
+    last_log = 0
+    last_eval = 0
+    last_checkpoint = 0
+    fixed_eval_batch = None
+    pending_metrics: list[dict[str, float | int]] = []
+    vector_step = 0
 
-        logger.info(f"Step {outer_step + 1}: Commencing data collection")
-        replay_buffer = collect_new_rollouts(
-            replay_buffer,
-            envs,
-            wm,
-            actor,
-            num_eps=args.num_envs,
-            key=action_key,
+    def flush_train_metrics() -> None:
+        if not pending_metrics:
+            return
+        latest = pending_metrics[-1]
+        counters = {"updates", "replay_size", "env_steps", "gradient_steps"}
+        averaged: dict[str, float | int] = {
+            name: float(np.mean([m[name] for m in pending_metrics]))
+            for name in latest
+            if name not in counters
+        }
+        averaged.update(
+            updates=int(sum(m["updates"] for m in pending_metrics)),
+            replay_size=latest["replay_size"],
+            env_steps=latest["env_steps"],
+            gradient_steps=latest["gradient_steps"],
         )
-        # log the mean reward of the collected episodes
-        mean_rwd, median_rwd = new_episode_cumulative_rewards(
-            replay_buffer, args.num_envs
+        run.log(averaged)
+        pending_metrics.clear()
+
+    # Main training loop
+    while agent.env_steps < args.total_steps:
+        # Environment interaction
+        actions = agent.predict(observations)
+        next_observations, rewards, terminated, truncated, _ = envs.step(
+            np.asarray(actions)
         )
-        run.log({
-            "eval/episodic_reward/train/mean": mean_rwd,
-            "eval/episodic_reward/train/median": median_rwd,
-            "train_step": train_step,
-        })
-        # to avoid inefficiently materialising JAX arrays every iteration,
-        # store the arrays and then log them all at once
-        pending_metrics = []
-        logger.info(f"Step {outer_step + 1}: Commencing model learning")
-        for inner_step in range(args.collect_interval):
-            subkey, key = jax.random.split(key)
-            metrics, replay_buffer = model_learning_step(
-                wm,
-                wm_optim,
-                actor,
-                actor_optim,
-                critic,
-                critic_optim,
-                target_critic,
-                replay_buffer,
-                args,
-                subkey,
-            )
-
-            # Bookkeeping - wandb needs the targets to be a scalar
-            train_step = outer_step * args.collect_interval + inner_step + 1
-            metrics["train_step"] = train_step
-            pending_metrics.append(metrics)
-
-        [run.log(m) for m in pending_metrics]
-
-        if outer_step % args.steps_per_checkpoint == 0:
-            checkpoint_metadata["train_step"] = train_step
-            checkpoint_metadata["env_steps"] = (
-                (outer_step + 1) * args.num_envs * (replay_buffer.episode_length - 1)
-            )
-            checkpoint_metadata["elapsed_seconds"] = perf_counter() - started
-            save_checkpoint(
-                checkpoint_root / f"{train_step:08d}",
-                models,
-                args.cfg,
-                checkpoint_metadata,
-            )
-            last_checkpoint_step = train_step
-
-        if outer_step % args.steps_per_eval == 0:
-            eval_metrics, fixed_eval_batch = eval_step(
-                envs,
-                wm,
-                actor,
-                critic,
-                target_critic,
-                args.num_eval_episodes,
-                fixed_batch=fixed_eval_batch,
-            )
-            eval_metrics["train_step"] = train_step
-            run.log(eval_metrics)
-
-    # Final run of the eval at the end
-    if train_step != last_checkpoint_step:
-        checkpoint_metadata["train_step"] = train_step
-        checkpoint_metadata["env_steps"] = (
-            args.outer_train_steps * args.num_envs * (replay_buffer.episode_length - 1)
+        agent.observe(
+            observations, actions, next_observations, rewards, terminated, truncated
         )
-        checkpoint_metadata["elapsed_seconds"] = perf_counter() - started
-        save_checkpoint(
-            checkpoint_root / f"{train_step:08d}", models, args.cfg, checkpoint_metadata
-        )
-    eval_metrics, _ = eval_step(
-        envs,
-        wm,
-        actor,
-        critic,
-        target_critic,
-        args.num_eval_episodes,
-        fixed_batch=fixed_eval_batch,
-    )
-    eval_metrics["train_step"] = train_step
-    run.log(eval_metrics)
+        observations = next_observations
+        episode_returns += rewards
+
+        # Log finished episodes and reset only the done environments
+        done = terminated | truncated
+        if done.any():
+            run.log({
+                "train/episode_return_mean": float(episode_returns[done].mean()),
+                "train/episode_return_median": float(np.median(episode_returns[done])),
+                "env_steps": agent.env_steps,
+            })
+            episode_returns[done] = 0
+            observations, _ = envs.reset(options={"reset_mask": done})
+
+        # Model & behaviour learning
+        vector_step += 1
+        should_train = vector_step % args.train_every == 0
+        should_log = agent.env_steps - last_log >= args.log_every
+        should_checkpoint = agent.env_steps - last_checkpoint >= args.checkpoint_every
+        should_eval = agent.env_steps - last_eval >= args.eval_every
+
+        if should_train:
+            train_metrics = agent.train(num_updates=args.updates_per_train)
+            if train_metrics["updates"] > 0:
+                pending_metrics.append(train_metrics)
+
+        if should_log:
+            flush_train_metrics()
+            last_log = agent.env_steps
+
+        # Periodic checkpointing & evaluation
+        if should_checkpoint:
+            checkpoint(agent, args, run, started, checkpoint_root)
+            last_checkpoint = agent.env_steps
+
+        if should_eval:
+            metrics, fixed_eval_batch = eval_step(
+                agent, eval_envs, args, fixed_eval_batch
+            )
+            run.log({**metrics, "env_steps": agent.env_steps})
+            last_eval = agent.env_steps
+
+    # Final logging, checkpoint & evaluation
+    flush_train_metrics()
+    if last_checkpoint != agent.env_steps:
+        checkpoint(agent, args, run, started, checkpoint_root)
+
+    if last_eval != agent.env_steps:
+        metrics, _ = eval_step(agent, eval_envs, args, fixed_eval_batch)
+        run.log({**metrics, "env_steps": agent.env_steps})
+
+    return agent
 
 
-def main(args: TrainArgs):
+def main(args: TrainArgs) -> None:
     if args.backend is not None:
         jax.config.update("jax_platforms", args.backend)
     logger.info(f"Using JAX devices: {jax.devices()}")
-
-    if args.profile:
-        jax.profiler.start_server(9999)
-        logger.info("JAX profiler listening on localhost:9999")
 
     args, run = setup_logging(args)
     args_pprint = pformat(asdict(args), sort_dicts=False)
     logger.info(f"Beginning training run with args:\n{args_pprint}")
 
-    # If training on CarRacing - use the alternative renderer which doesn't use
-    # fonts (for a massive speedup on ARC cluster)
-    training_env_id = (
-        CONTROLLER_TRAINING_ENV_SPEC if args.env_id == "CarRacing-v3" else args.env_id
-    )
     if args.env_id == "CarRacing-v3":
         logger.info(
             "Using optimised CarRacing renderer for training and in-run evaluation"
         )
 
-    try:
-        envs = gym.make_vec(
-            id=training_env_id,
-            num_envs=args.num_envs,
-            vectorization_mode="async",
-            vector_kwargs={"context": "spawn"},
-        )
-        train(args, envs, run)
-    except BaseException:  # BaseException is normally wrong, but ok cos we re-raise
-        run.finish(exit_code=1)
-        raise
-    finally:
-        envs.close()
-    # If no exceptions
-    run.finish(exit_code=0)
+    # Run everything in context managers so they'll close up nicely
+    # if the run crashes.
+    with (
+        run,
+        closing(make_envs(args)) as envs,
+        closing(make_envs(args)) as eval_envs,
+    ):
+        train(args, envs, eval_envs, run)
 
 
 if __name__ == "__main__":
     import tyro
 
-    args = tyro.cli(TrainArgs)
-    main(args)
+    main(tyro.cli(TrainArgs))

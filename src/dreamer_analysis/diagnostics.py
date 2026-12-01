@@ -1,5 +1,7 @@
 """Vibed implementation of diagnostics for wandb."""
 
+from dataclasses import dataclass
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -14,10 +16,19 @@ from PIL import Image, ImageDraw
 
 import wandb
 from dreamer.actor_critic import Actor, compute_td_lambda_returns
-from dreamer.buffer import BufferState
 from dreamer.imagine import run_imagination_rollout
 from dreamer.wm import DreamerBatch
 from dreamer.wm.rssm import RSSMOut
+
+
+@dataclass
+class EvalRollouts:
+    """Batch of fixed-length evaluation rollouts used by diagnostics."""
+
+    obs: Float[Array, "Batch Time Height Width Channels"]
+    acts: Float[Array, "Batch Time Action"]
+    rewards: Float[Array, "Batch Time"]
+    conts: Float[Array, "Batch Time"]
 
 
 def policy_metrics(buffer, actor, predictions):
@@ -54,7 +65,7 @@ def _predict_action(wm, state, action):
 
 @nnx.jit(static_argnames="horizon")
 def _reference_diagnostics(wm, actor, critic, target_critic, batch, starts, horizon):
-    initial_state = wm.rssm.initialize_state(batch.image.shape[0])
+    initial_state = wm.rssm.initialize_state(batch.observation.shape[0])
     states = wm.run_rssm(batch, initial_state)
     reward_logits, _ = wm._predict_reward_and_continue(states.joint_latent)
 
@@ -141,10 +152,10 @@ def reference_metrics(wm, actor, critic, target_critic, batch, *, horizon=15):
     # Evaluating diagnostics must not advance the training model's RNG streams.
     wm = nnx.clone(wm, arrays=True)
     nnx.reseed(wm, default=500_001)
-    context = min(5, batch.image.shape[1] - 1)
-    horizon = min(horizon, batch.image.shape[1] - context)
+    context = min(5, batch.observation.shape[1] - 1)
+    horizon = min(horizon, batch.observation.shape[1] - context)
     starts = np.unique(
-        np.linspace(context - 1, batch.image.shape[1] - horizon - 1, 8, dtype=int)
+        np.linspace(context - 1, batch.observation.shape[1] - horizon - 1, 8, dtype=int)
     )
     data = jax.device_get(
         _reference_diagnostics(
@@ -157,7 +168,7 @@ def reference_metrics(wm, actor, critic, target_critic, batch, *, horizon=15):
     metrics["eval/reward/posterior_mae"] = float(np.abs(error).mean())
     metrics["eval/reward/posterior_bias"] = float(error.mean())
     metrics["eval/reward/posterior_trace"] = _line_plot(
-        np.arange(1, batch.image.shape[1]),
+        np.arange(1, batch.observation.shape[1]),
         {
             "Actual": data["recorded_reward"][0],
             "Posterior prediction": data["posterior_reward"][0],
@@ -316,7 +327,7 @@ def evaluate_rollouts(
     is_first = is_first.at[:, 0].set(True)
 
     batch = DreamerBatch(
-        image=images,
+        observation=images,
         prev_action=buffer.acts[:1],
         reward=buffer.rewards[:1],
         cont=buffer.conts[:1],
@@ -333,9 +344,9 @@ def evaluate_rollouts(
         reference_length = min(256, episode_length)
         fixed_batch = jax.tree.map(lambda x: x[:, :reference_length].copy(), batch)
 
-    initial_state = world_model.rssm.initialize_state(batch.image.shape[0])
+    initial_state = world_model.rssm.initialize_state(batch.observation.shape[0])
     predictions = world_model(batch, initial_state)
-    reconstruction = predictions.image[0]
+    reconstruction = predictions.observation[0]
 
     # Start from a posterior state after five observations, then stop using images.
     # Repeat this pattern throughout the recording, batching the imagined branches.
@@ -389,16 +400,3 @@ def evaluate_rollouts(
         reference_metrics(world_model, actor, critic, target_critic, fixed_batch)
     )
     return metrics, fixed_batch
-
-
-def new_episode_cumulative_rewards(
-    buffer: BufferState, num_eps: int
-) -> tuple[float, float]:
-    # cursor points to the next insertion position; wrap around if needed.
-    indices = (buffer.cursor - num_eps + jnp.arange(num_eps)) % buffer.capacity
-
-    rewards = buffer.rewards[indices, 1:]
-    valid = jnp.cumprod(buffer.conts[indices, :-1], axis=1)
-
-    episode_returns = (rewards * valid).sum(axis=1)
-    return float(episode_returns.mean()), float(jnp.median(episode_returns))

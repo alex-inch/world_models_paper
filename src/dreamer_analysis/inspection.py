@@ -9,8 +9,8 @@ import numpy as np
 from flax import nnx
 
 from dreamer.actor_critic import Actor, Critic, compute_td_lambda_returns
-from dreamer.buffer import policy_step
 from dreamer.imagine import run_imagination_rollout
+from dreamer.policy import policy_step
 from dreamer.wm import DreamerBatch, DreamerWM, DreamerWMOut
 from dreamer.wm.losses import nll
 from dreamer.wm.rssm import RSSMOut
@@ -113,7 +113,7 @@ def _analyse_chunk(wm, critic, target_critic, arrays):
     reconstruction = wm.decoder(features)
     reward, continuation = wm._predict_reward_and_continue(features)
     predictions = DreamerWMOut(
-        image=reconstruction,
+        observation=reconstruction,
         reward=reward,
         cont=continuation,
         latent_prior=state.prior,
@@ -122,7 +122,7 @@ def _analyse_chunk(wm, critic, target_critic, arrays):
         hidden=state.hidden,
     )
     batch = DreamerBatch(
-        image=arrays["images"][None].astype(jnp.float32) / 255 - 0.5,
+        observation=arrays["images"][None].astype(jnp.float32) / 255 - 0.5,
         prev_action=arrays["prev_actions"][None],
         reward=arrays["rewards"][None],
         cont=arrays["continues"][None],
@@ -141,12 +141,12 @@ def _analyse_chunk(wm, critic, target_critic, arrays):
         "predicted_continue": jax.nn.sigmoid(continuation)[0],
         "value": critic(features)[0],
         "target_value": target_critic(features)[0],
-        "image_loss": losses.image_loss,
+        "image_loss": losses.reconstruction_loss,
         "reward_loss": losses.reward_loss,
         "continue_loss": losses.continue_loss,
         "kl_loss": losses.kl_loss,
         "weighted_kl_loss": wm.cfg.kl_beta * losses.kl_loss,
-        "world_model_loss": losses.image_loss
+        "world_model_loss": losses.reconstruction_loss
         + losses.reward_loss
         + losses.continue_loss
         + wm.cfg.kl_beta * losses.kl_loss,
