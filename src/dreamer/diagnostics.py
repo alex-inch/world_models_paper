@@ -1,5 +1,7 @@
 """Vibed implementation of diagnostics for wandb."""
 
+from dataclasses import dataclass
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -14,10 +16,19 @@ from PIL import Image, ImageDraw
 
 import wandb
 from dreamer.actor_critic import Actor, compute_td_lambda_returns
-from dreamer.buffer import BufferState
 from dreamer.imagine import run_imagination_rollout
 from dreamer.wm import DreamerBatch
 from dreamer.wm.rssm import RSSMOut
+
+
+@dataclass
+class EvalRollouts:
+    """Batch of fixed-length evaluation rollouts used by diagnostics."""
+
+    obs: Float[Array, "Batch Time Height Width Channels"]
+    acts: Float[Array, "Batch Time Action"]
+    rewards: Float[Array, "Batch Time"]
+    conts: Float[Array, "Batch Time"]
 
 
 def policy_metrics(buffer, actor, predictions):
@@ -389,16 +400,3 @@ def evaluate_rollouts(
         reference_metrics(world_model, actor, critic, target_critic, fixed_batch)
     )
     return metrics, fixed_batch
-
-
-def new_episode_cumulative_rewards(
-    buffer: BufferState, num_eps: int
-) -> tuple[float, float]:
-    # cursor points to the next insertion position; wrap around if needed.
-    indices = (buffer.cursor - num_eps + jnp.arange(num_eps)) % buffer.capacity
-
-    rewards = buffer.rewards[indices, 1:]
-    valid = jnp.cumprod(buffer.conts[indices, :-1], axis=1)
-
-    episode_returns = (rewards * valid).sum(axis=1)
-    return float(episode_returns.mean()), float(jnp.median(episode_returns))

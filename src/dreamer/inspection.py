@@ -9,8 +9,8 @@ import numpy as np
 from flax import nnx
 
 from dreamer.actor_critic import Actor, Critic, compute_td_lambda_returns
-from dreamer.buffer import policy_step
 from dreamer.imagine import run_imagination_rollout
+from dreamer.policy import policy_step
 from dreamer.wm import DreamerBatch, DreamerWM, DreamerWMOut
 from dreamer.wm.losses import nll
 from dreamer.wm.rssm import RSSMOut

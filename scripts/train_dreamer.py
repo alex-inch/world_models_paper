@@ -11,6 +11,7 @@ from typing import Literal
 import chex
 import gymnasium as gym
 import jax
+import jax.numpy as jnp
 import numpy as np
 from flax import nnx
 from jaxtyping import UInt8
@@ -18,12 +19,13 @@ from loguru import logger
 
 import wandb
 from dreamer import Dreamer, DreamerConfig
-from dreamer.buffer import collect_new_rollouts, init_buffer
+from dreamer.actor_critic import Actor
 from dreamer.checkpoints import save_checkpoint
-from dreamer.diagnostics import evaluate_rollouts
-from dreamer.wm import DreamerBatch
+from dreamer.diagnostics import EvalRollouts, evaluate_rollouts
+from dreamer.policy import choose_action
+from dreamer.wm import DreamerBatch, DreamerWM
 from wm.envs import CONTROLLER_TRAINING_ENV_SPEC
-from wm.utils.obs import crop_obs
+from wm.utils.obs import crop_obs, normalise_obs
 
 
 @chex.dataclass(frozen=True)  # freeze so it's hashable
@@ -69,7 +71,7 @@ def image_observation(
     return crop_obs(observation)
 
 
-def make_env(args: TrainArgs, *, prepare_observations: bool = True) -> gym.Env:
+def make_env(args: TrainArgs) -> gym.Env:
     if args.registration_module is not None:
         import_module(args.registration_module)
 
@@ -79,7 +81,7 @@ def make_env(args: TrainArgs, *, prepare_observations: bool = True) -> gym.Env:
     )
     env = gym.make(env_id, max_episode_steps=args.max_episode_steps)
 
-    if prepare_observations and args.cfg.observation_type == "image":
+    if args.cfg.observation_type == "image":
         env = gym.wrappers.TransformObservation(
             env,
             image_observation,
@@ -88,11 +90,8 @@ def make_env(args: TrainArgs, *, prepare_observations: bool = True) -> gym.Env:
     return env
 
 
-def make_envs(
-    args: TrainArgs, *, evaluation: bool = False
-) -> gym.vector.AsyncVectorEnv:
-    # Image evaluation uses collect_new_rollouts, which crops raw uint8 frames itself.
-    factory = partial(make_env, args, prepare_observations=not evaluation)
+def make_envs(args: TrainArgs) -> gym.vector.AsyncVectorEnv:
+    factory = partial(make_env, args)
     return gym.vector.AsyncVectorEnv(
         [factory] * args.num_envs,
         context="spawn",
@@ -130,6 +129,89 @@ def setup_logging(args: TrainArgs) -> tuple[TrainArgs, wandb.Run]:
     return args, run
 
 
+def _collect_image_rollouts(
+    envs: gym.vector.VectorEnv,
+    world_model: DreamerWM,
+    actor: Actor,
+    num_eps: int,
+    horizon: int,
+    key: jax.Array,
+) -> EvalRollouts:
+    """Collect fixed-length image rollouts for diagnostic evaluation."""
+    num_envs = envs.num_envs
+    cfg = world_model.cfg
+    dtype = cfg.dtype
+    seq_len = horizon + 1
+
+    obs_chunks: list[np.ndarray] = []
+    act_chunks: list[np.ndarray] = []
+    reward_chunks: list[np.ndarray] = []
+    cont_chunks: list[np.ndarray] = []
+
+    for _ in range(0, num_eps, num_envs):
+        reset_key, key = jax.random.split(key)
+        seed = int(jax.random.randint(reset_key, (), 0, np.iinfo(np.int32).max))
+        obs, _ = envs.reset(seed=seed)
+        image = normalise_obs(obs) - 0.5
+
+        rollout_obs = np.zeros((num_envs, seq_len, *image.shape[1:]), dtype=dtype)
+        rollout_acts = np.zeros((num_envs, seq_len, cfg.action_dim), dtype=dtype)
+        rollout_conts = np.zeros((num_envs, seq_len), dtype=dtype)
+        rollout_rewards = np.zeros((num_envs, seq_len), dtype=np.float32)
+
+        rollout_obs[:, 0] = image
+        rollout_conts[:, 0] = 1
+        carry = world_model.rssm.initialize_state(num_envs)
+        prev_action = jnp.zeros((num_envs, cfg.action_dim), dtype=dtype)
+        is_first = jnp.ones(num_envs, dtype=jnp.bool_)
+
+        for t in range(1, seq_len):
+            subkey, key = jax.random.split(key)
+            carry, acts = choose_action(
+                world_model,
+                actor,
+                carry,
+                jnp.asarray(image),
+                prev_action,
+                is_first,
+                subkey,
+            )
+            acts_np = np.asarray(acts, dtype=np.float32)
+            obs, rewards, terminated, truncated, _ = envs.step(acts_np)
+            image = normalise_obs(obs) - 0.5
+
+            done = terminated | truncated
+            rollout_obs[:, t] = image
+            rollout_acts[:, t] = acts_np
+            rollout_rewards[:, t] = rewards
+            rollout_conts[:, t] = ~done
+            prev_action = jnp.asarray(acts_np, dtype=dtype)
+
+            if (
+                done.any()
+                and t < horizon
+                and getattr(envs, "autoreset_mode", None)
+                == gym.vector.AutoresetMode.DISABLED
+            ):
+                obs, _ = envs.reset(options={"reset_mask": done})
+                image = normalise_obs(obs) - 0.5
+                is_first = jnp.asarray(done, dtype=jnp.bool_)
+            else:
+                is_first = jnp.zeros(num_envs, dtype=jnp.bool_)
+
+        obs_chunks.append(rollout_obs)
+        act_chunks.append(rollout_acts)
+        reward_chunks.append(rollout_rewards)
+        cont_chunks.append(rollout_conts)
+
+    return EvalRollouts(
+        obs=jnp.asarray(np.concatenate(obs_chunks, axis=0)[:num_eps]),
+        acts=jnp.asarray(np.concatenate(act_chunks, axis=0)[:num_eps]),
+        rewards=jnp.asarray(np.concatenate(reward_chunks, axis=0)[:num_eps]),
+        conts=jnp.asarray(np.concatenate(cont_chunks, axis=0)[:num_eps]),
+    )
+
+
 def _eval_image_rollouts(
     agent: Dreamer,
     envs: gym.vector.VectorEnv,
@@ -143,20 +225,17 @@ def _eval_image_rollouts(
     collection_key, imagination_key = jax.random.split(jax.random.key(seed))
 
     horizon = args.max_episode_steps or 1000
-    buffer = init_buffer(
-        capacity=args.num_eval_episodes, seq_length=horizon + 1, cfg=agent.config
-    )
-    buffer = collect_new_rollouts(
-        buffer,
+    rollouts = _collect_image_rollouts(
         envs,
         world_model,
         agent.actor,
         num_eps=args.num_eval_episodes,
+        horizon=horizon,
         key=collection_key,
     )
 
     return evaluate_rollouts(
-        buffer,
+        rollouts,
         world_model,
         agent.actor,
         agent.critic,
@@ -397,7 +476,7 @@ def main(args: TrainArgs) -> None:
     with (
         run,
         closing(make_envs(args)) as envs,
-        closing(make_envs(args, evaluation=True)) as eval_envs,
+        closing(make_envs(args)) as eval_envs,
     ):
         train(args, envs, eval_envs, run)
 

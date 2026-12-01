@@ -19,8 +19,8 @@ import numpy as np
 from flax import nnx
 from rliable import library, metrics
 
-from dreamer.buffer import choose_action
 from dreamer.checkpoints import load_checkpoint
+from dreamer.policy import choose_action
 from wm.utils.obs import crop_obs, normalise_obs
 
 

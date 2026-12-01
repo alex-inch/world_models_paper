@@ -11,8 +11,8 @@ from flax import nnx
 from scipy.stats import truncnorm
 
 from dreamer.actor_critic import compute_td_lambda_returns
-from dreamer.buffer import policy_step
 from dreamer.inspection import analyse_episode, frames_to_uint8, save_recording
+from dreamer.policy import policy_step
 from dreamer.wm.rssm import RSSMOut
 from wm.utils.obs import crop_obs, normalise_obs
 

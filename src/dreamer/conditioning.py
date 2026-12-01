@@ -6,8 +6,8 @@ import jax.numpy as jnp
 import numpy as np
 from flax import nnx
 
-from dreamer.buffer import policy_step
 from dreamer.divergence import latent_kl, observe
+from dreamer.policy import policy_step
 from wm.utils.obs import crop_obs, normalise_obs
 
 CONTEXTS = (1, 5, 20, 50)

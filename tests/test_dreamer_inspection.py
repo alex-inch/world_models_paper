@@ -9,7 +9,6 @@ from flax import nnx
 from gymnasium.vector import SyncVectorEnv
 
 from dreamer.actor_critic import Actor, Critic
-from dreamer.buffer import choose_action
 from dreamer.checkpoints import load_checkpoint, save_checkpoint
 from dreamer.inspection import (
     _frame_losses,
@@ -22,6 +21,7 @@ from dreamer.inspection import (
     record_step,
     save_recording,
 )
+from dreamer.policy import choose_action
 from dreamer.viewer import view_imagination, view_prediction, view_recording
 from dreamer.wm import DreamerBatch, DreamerConfig, DreamerWM, DreamerWMOut
 

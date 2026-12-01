@@ -496,12 +496,8 @@ def model_cases(args, report):
     from flax import nnx
 
     from dreamer.actor_critic import Actor
-    from dreamer.buffer import (
-        add_episodes,
-        choose_action,
-        collect_new_rollouts,
-        init_buffer,
-    )
+    from dreamer.policy import choose_action
+    from dreamer.replay import ReplayBuffer
     from dreamer.wm import DreamerConfig, DreamerWM
     from wm.utils.obs import crop_obs, normalise_obs
 
@@ -575,26 +571,21 @@ def model_cases(args, report):
     if not args.skip_learning:
         learning_cases(args, report, wm, actor, cfg)
 
-    # Call the actual production collector, with wrappers around its Python
-    # stages. NumPy conversion waits remain in the residual, not policy_dispatch.
-    from unittest.mock import patch
-
-    import dreamer.buffer as buffer_module
-
+    # Benchmark collection directly against ReplayBuffer with timed stage wrappers.
     for renderer in (r for r in args.renderers if r != "no_render"):
         envs = vector_env(renderer, count)
         try:
             warm_env(envs, args, args.seed)
-            # Warm the complete production path, including reset-key generation,
-            # initial flags, CPU preprocessing, and implicit NumPy conversions.
-            # Warming only choose_action would favour every renderer after stock.
             started = perf_counter()
-            tiny = init_buffer(capacity=count, seq_length=2, cfg=cfg)
-            tiny = collect_new_rollouts(
-                tiny, envs, wm, actor, count, jax.random.key(args.seed)
+            obs, _ = envs.reset(seed=args.seed)
+            image = normalise_obs(crop_obs(obs)) - 0.5
+            warm_carry = wm.rssm.initialize_state(count)
+            warm_action = jnp.zeros((count, cfg.action_dim), dtype=cfg.dtype)
+            warm_first = jnp.ones(count, dtype=jnp.bool_)
+            warm_carry, warm_action = choose_action(
+                wm, actor, warm_carry, jnp.asarray(image), warm_action, warm_first, jax.random.key(args.seed)
             )
-            jax.block_until_ready(tiny)
-            del tiny
+            jax.block_until_ready((warm_carry, warm_action))
             report.add(
                 "collect_warmup",
                 renderer=renderer,
@@ -603,71 +594,73 @@ def model_cases(args, report):
             )
             for repeat in range(args.repeats):
                 nnx.reseed(wm, default=args.seed + 1)
-                replay = init_buffer(
-                    capacity=max(args.replay_capacity, count),
-                    seq_length=args.collection_steps + 1,
-                    cfg=cfg,
+                replay = ReplayBuffer(
+                    capacity=max(args.replay_capacity, count * args.collection_steps),
+                    sequence_length=args.seq_length,
+                    seed=args.seed + repeat,
                 )
-                jax.block_until_ready(replay)
                 stages = {}
+                timed_choose = timed_call(stages, "policy_dispatch", choose_action)
+                timed_crop = timed_call(stages, "crop_resize", crop_obs)
+                timed_norm = timed_call(stages, "normalize", normalise_obs)
+                timed_insert = timed_call(stages, "replay_insert", replay.add)
+                timed_step = timed_call(stages, "env_step", envs.step)
+                timed_reset = timed_call(stages, "env_reset", envs.reset)
 
-                # Warm the insertion compilation outside the measured call.
-                length = args.collection_steps + 1
-                small = np.zeros((count, length), np.float32)
-                jax.block_until_ready(
-                    add_episodes(
-                        replay,
-                        np.zeros((count, length, 64, 64, 3), np.float32),
-                        np.zeros((count, length, cfg.action_dim), np.float32),
-                        small,
-                        small,
-                        np.zeros((count, length, cfg.wm_hidden_dim), np.float32),
-                        np.zeros((count, length, cfg.latent_dim), np.float32),
-                    )
-                )
                 envs.call("benchmark_reset")
-                with (
-                    patch.object(
-                        buffer_module,
-                        "choose_action",
-                        timed_call(stages, "policy_dispatch", choose_action),
-                    ),
-                    patch.object(
-                        buffer_module,
-                        "crop_obs",
-                        timed_call(stages, "crop_resize", crop_obs),
-                    ),
-                    patch.object(
-                        buffer_module,
-                        "normalise_obs",
-                        timed_call(stages, "normalize", normalise_obs),
-                    ),
-                    patch.object(
-                        buffer_module,
-                        "add_episodes",
-                        timed_call(
-                            stages, "replay_insert", add_episodes, jax.block_until_ready
-                        ),
-                    ),
-                    patch.object(
-                        envs, "step", timed_call(stages, "env_step", envs.step)
-                    ),
-                    patch.object(
-                        envs, "reset", timed_call(stages, "env_reset", envs.reset)
-                    ),
-                ):
-                    started = perf_counter()
-                    replay = collect_new_rollouts(
-                        replay,
-                        envs,
+                started = perf_counter()
+                obs, _ = timed_reset(seed=args.seed + repeat * 1009)
+                image = timed_norm(timed_crop(obs)) - 0.5
+                carry = wm.rssm.initialize_state(count)
+                prev_action = np.zeros((count, cfg.action_dim), dtype=np.float32)
+                prev_reward = np.zeros(count, dtype=np.float32)
+                prev_cont = np.ones(count, dtype=np.float32)
+                is_first = np.ones(count, dtype=bool)
+                conts = np.ones((count, args.collection_steps + 1), dtype=np.float32)
+                run_key = jax.random.key(args.seed + repeat * 1009)
+
+                for step_idx in range(1, args.collection_steps + 1):
+                    subkey, run_key = jax.random.split(run_key)
+                    next_carry, acts = timed_choose(
                         wm,
                         actor,
-                        count,
-                        jax.random.key(args.seed + repeat * 1009),
+                        carry,
+                        jnp.asarray(image),
+                        jnp.asarray(prev_action, dtype=cfg.dtype),
+                        jnp.asarray(is_first),
+                        subkey,
                     )
-                    jax.block_until_ready(replay)
-                    wall = perf_counter() - started
-                conts = np.asarray(replay.conts[:count])
+                    acts_np = np.asarray(acts, dtype=np.float32)
+                    next_obs, rewards, terminated, truncated, _ = timed_step(acts_np)
+                    next_image = timed_norm(timed_crop(next_obs)) - 0.5
+                    timed_insert(
+                        obs=image,
+                        action=acts_np,
+                        next_obs=next_image,
+                        reward=np.asarray(rewards, dtype=np.float32),
+                        terminated=np.asarray(terminated, dtype=bool),
+                        truncated=np.asarray(truncated, dtype=bool),
+                        hidden=carry[0],
+                        latent=carry[1],
+                        prev_action=prev_action,
+                        prev_reward=prev_reward,
+                        prev_cont=prev_cont,
+                        is_first=is_first,
+                    )
+                    done = terminated | truncated
+                    conts[:, step_idx] = ~done
+                    carry = next_carry
+                    prev_action = acts_np
+                    prev_reward = np.asarray(rewards, dtype=np.float32)
+                    prev_cont = (~terminated).astype(np.float32)
+                    if done.any() and step_idx < args.collection_steps:
+                        reset_obs, _ = timed_reset(options={"reset_mask": done})
+                        image = timed_norm(timed_crop(reset_obs)) - 0.5
+                        is_first = np.asarray(done, dtype=bool)
+                    else:
+                        image = next_image
+                        is_first = np.zeros(count, dtype=bool)
+                wall = perf_counter() - started
                 usable = np.cumprod(conts[:, :-1], axis=1).sum(axis=1)
                 accounted = sum(sum(xs) for xs in stages.values())
                 report.add(
@@ -701,7 +694,7 @@ def learning_cases(args, report, wm, actor, cfg):
 
     from dreamer import Dreamer
     from dreamer.agent import _train_step
-    from dreamer.buffer import choose_action
+    from dreamer.policy import choose_action
     from dreamer.wm import DreamerBatch
     from wm.utils.obs import crop_obs, normalise_obs
 

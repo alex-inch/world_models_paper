@@ -7,7 +7,7 @@ import numpy as np
 from flax import nnx
 from rliable import library
 
-from dreamer.buffer import policy_step
+from dreamer.policy import policy_step
 from wm.utils.obs import crop_obs, normalise_obs
 
 CONDITIONS = ("posterior_corrected", "open_loop_matched_actions", "open_loop_actor")
