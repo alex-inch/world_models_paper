@@ -7,6 +7,7 @@ requires-python = ">=3.13"
 dependencies = [
     "chex>=0.1.91",
     "distrax>=0.1.9",
+    "dreamer",
     "einops>=0.8.2",
     "evosax>=0.2.0",
     "flax>=0.12.7",
@@ -48,8 +49,11 @@ cuda = [
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.uv.sources]
+dreamer = { git = "https://github.com/alex-inch/dreamer.git" }
+
 [tool.hatch.build.targets.wheel]
-packages = ["src/wm", "src/dreamer"]
+packages = ["src/wm", "src/dreamer_analysis"]
 
 [tool.ruff]
 ignore = ["F722"] # irritating error with jaxtyping

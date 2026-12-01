@@ -7,7 +7,7 @@ import pytest
 from flax import nnx
 
 from dreamer.actor_critic import Actor
-from dreamer.diagnostics import (
+from dreamer_analysis.diagnostics import (
     _reference_diagnostics,
     evaluate_rollouts,
     policy_metrics,
@@ -184,17 +184,17 @@ def test_eval_returns_stop_at_first_episode_end(monkeypatch, last_continue):
         def decoder(self, features):
             return jnp.zeros((*features.shape[:-1], 1, 1, 3))
 
-    monkeypatch.setattr("dreamer.diagnostics.policy_metrics", lambda *args: {})
-    monkeypatch.setattr("dreamer.diagnostics.reference_metrics", lambda *args: {})
+    monkeypatch.setattr("dreamer_analysis.diagnostics.policy_metrics", lambda *args: {})
+    monkeypatch.setattr("dreamer_analysis.diagnostics.reference_metrics", lambda *args: {})
     monkeypatch.setattr(
-        "dreamer.diagnostics.format_eval_video", lambda *args: np.zeros((1, 3, 1, 1))
+        "dreamer_analysis.diagnostics.format_eval_video", lambda *args: np.zeros((1, 3, 1, 1))
     )
     monkeypatch.setattr(
-        "dreamer.diagnostics.wandb.Video",
+        "dreamer_analysis.diagnostics.wandb.Video",
         lambda frames, **kwargs: SimpleNamespace(frames=frames, **kwargs),
     )
     monkeypatch.setattr(
-        "dreamer.diagnostics.wandb.Histogram",
+        "dreamer_analysis.diagnostics.wandb.Histogram",
         lambda values, **kwargs: np.asarray(values).copy(),
     )
     buffer = SimpleNamespace(
@@ -248,10 +248,10 @@ def test_eval_video_repeats_context_and_imagination_in_sync(monkeypatch, fps):
                 pixels[..., None, None, :], (*features.shape[:-1], 2, 4, 3)
             )
 
-    monkeypatch.setattr("dreamer.diagnostics.policy_metrics", lambda *args: {})
-    monkeypatch.setattr("dreamer.diagnostics.reference_metrics", lambda *args: {})
+    monkeypatch.setattr("dreamer_analysis.diagnostics.policy_metrics", lambda *args: {})
+    monkeypatch.setattr("dreamer_analysis.diagnostics.reference_metrics", lambda *args: {})
     monkeypatch.setattr(
-        "dreamer.diagnostics.wandb.Video",
+        "dreamer_analysis.diagnostics.wandb.Video",
         lambda frames, **kwargs: SimpleNamespace(frames=frames, **kwargs),
     )
     # Two complete cycles, then five context frames and a partial imagined tail.

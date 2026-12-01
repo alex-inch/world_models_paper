@@ -2,7 +2,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from dreamer.divergence import _advance, bootstrap_curve_mean, collect_divergence, latent_kl, observe
+from dreamer_analysis.divergence import _advance, bootstrap_curve_mean, collect_divergence, latent_kl, observe
 from dreamer.actor_critic import Actor
 from dreamer.wm import DreamerConfig, DreamerWM
 from flax import nnx
@@ -71,7 +71,7 @@ class ShortImageEnv(gym.Env):
 
 
 def test_terminal_observation_is_scored_but_autoreset_is_excluded(monkeypatch):
-    import dreamer.divergence as divergence
+    import dreamer_analysis.divergence as divergence
 
     cfg = DreamerConfig(wm_hidden_dim=4, num_latent_dists=2, num_latent_classes=2, agent_hidden_dim=8)
     models = {"world_model": DreamerWM(cfg, rngs=nnx.Rngs(0)), "actor": Actor(cfg, nnx.Rngs(1))}

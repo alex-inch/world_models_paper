@@ -10,7 +10,7 @@ import jax
 from loguru import logger
 
 from dreamer.checkpoints import load_checkpoint
-from dreamer.interactive import InspectorSession
+from dreamer_analysis.interactive import InspectorSession
 
 
 def main(
@@ -70,7 +70,7 @@ def main(
             "Preparing live posterior and diagnostics (first call compiles JAX functions)"
         )
         session = InspectorSession(models, env, seed=seed, horizon=horizon)
-        from dreamer.interactive_viewer import (
+        from dreamer_analysis.interactive_viewer import (
             InspectorControls,
             InspectorRenderer,
             run_inspector,

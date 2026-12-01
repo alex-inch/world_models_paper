@@ -10,7 +10,7 @@ from gymnasium.vector import SyncVectorEnv
 
 from dreamer.actor_critic import Actor, Critic
 from dreamer.checkpoints import load_checkpoint, save_checkpoint
-from dreamer.inspection import (
+from dreamer_analysis.inspection import (
     _frame_losses,
     _state_from_arrays,
     analyse_episode,
@@ -22,7 +22,7 @@ from dreamer.inspection import (
     save_recording,
 )
 from dreamer.policy import choose_action
-from dreamer.viewer import view_imagination, view_prediction, view_recording
+from dreamer_analysis.viewer import view_imagination, view_prediction, view_recording
 from dreamer.wm import DreamerBatch, DreamerConfig, DreamerWM, DreamerWMOut
 
 

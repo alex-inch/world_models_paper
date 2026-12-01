@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from dreamer.checkpoints import load_checkpoint
 from dreamer.imagine import run_imagination_rollout
-from dreamer.inspection import _branch_world_model, frames_to_uint8, record_step
+from dreamer_analysis.inspection import _branch_world_model, frames_to_uint8, record_step
 from dreamer.wm.rssm import RSSMOut
 from wm.utils.obs import crop_obs, normalise_obs
 

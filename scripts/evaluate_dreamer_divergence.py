@@ -8,7 +8,7 @@ import jax
 import numpy as np
 
 from dreamer.checkpoints import load_checkpoint
-from dreamer.divergence import CONDITIONS, bootstrap_curve_mean, collect_divergence
+from dreamer_analysis.divergence import CONDITIONS, bootstrap_curve_mean, collect_divergence
 
 
 def main(

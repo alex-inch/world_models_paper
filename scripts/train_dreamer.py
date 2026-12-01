@@ -21,7 +21,7 @@ import wandb
 from dreamer import Dreamer, DreamerConfig
 from dreamer.actor_critic import Actor
 from dreamer.checkpoints import save_checkpoint
-from dreamer.diagnostics import EvalRollouts, evaluate_rollouts
+from dreamer_analysis.diagnostics import EvalRollouts, evaluate_rollouts
 from dreamer.policy import choose_action
 from dreamer.wm import DreamerBatch, DreamerWM
 from wm.envs import CONTROLLER_TRAINING_ENV_SPEC
