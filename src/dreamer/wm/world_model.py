@@ -6,20 +6,24 @@ from einops import rearrange
 from flax import nnx
 from jaxtyping import Array, Float, Shaped
 
-from dreamer.preprocessing import get_bins, symexp, twohot_decode
+from dreamer.preprocessing import get_bins, symexp, symlog, twohot_decode
 from dreamer.wm.rssm import RSSMOut
 
 from .config import DreamerBatch, DreamerConfig, DreamerWMLosses, DreamerWMOut
 from .losses import compute_balanced_kl, nll, twohot_loss
-from .rssm import RSSM, Decoder, Encoder
+from .rssm import RSSM, Decoder, Encoder, StateDecoder, StateEncoder
 
 
 class DreamerWM(nnx.Module):
-    def __init__(self, cfg: DreamerConfig, *, rngs: nnx.Rngs):
+    def __init__(self, cfg: DreamerConfig, *, rngs: nnx.Rngs) -> None:
         self.cfg = cfg
 
-        self.encoder = Encoder(cfg=cfg, rngs=rngs)
-        self.decoder = Decoder(cfg=cfg, rngs=rngs)
+        if cfg.observation_type == "image":
+            self.encoder = Encoder(cfg=cfg, rngs=rngs)
+            self.decoder = Decoder(cfg=cfg, rngs=rngs)
+        else:
+            self.encoder = StateEncoder(cfg=cfg, rngs=rngs)
+            self.decoder = StateDecoder(cfg=cfg, rngs=rngs)
         self.rssm = RSSM(cfg=cfg, rngs=rngs)
 
         state_dims = cfg.wm_hidden_dim + cfg.latent_dim
@@ -55,14 +59,14 @@ class DreamerWM(nnx.Module):
     def __call__(
         self, input: DreamerBatch, initial_state: tuple[Array, Array]
     ) -> DreamerWMOut:
-        embedding = self.encoder(input.image)
+        embedding = self.encoder(input.observation)
         wm_pred = self.rssm(embedding, input.prev_action, input.is_first, initial_state)
 
         joint_latent = wm_pred.joint_latent
-        image_pred = self.decoder(joint_latent)
+        observation_pred = self.decoder(joint_latent)
         reward_pred, cont_pred = self._predict_reward_and_continue(joint_latent)
         return DreamerWMOut(
-            image=image_pred,
+            observation=observation_pred,
             reward=reward_pred,
             cont=cont_pred,
             latent_prior=wm_pred.prior,
@@ -74,15 +78,16 @@ class DreamerWM(nnx.Module):
     def run_rssm(
         self, input: DreamerBatch, initial_state: tuple[Array, Array]
     ) -> RSSMOut:
-        embedding = self.encoder(input.image)
+        embedding = self.encoder(input.observation)
         return self.rssm(embedding, input.prev_action, input.is_first, initial_state)
 
     def init_imagination_state(
-        self, image: Shaped[Array, "Batch Height Width Channels"]
+        self,
+        observation: Shaped[Array, "B H W C"] | Shaped[Array, "B D"],
     ) -> RSSMOut:
-        chex.assert_rank(image, 4)  # don't want a time dimension
+        chex.assert_rank(observation, 4 if self.cfg.observation_type == "image" else 2)
 
-        embedding = self.encoder(image)
+        embedding = self.encoder(observation)
         return self.rssm.init_imagination(embedding)
 
     def imagine_step(
@@ -101,19 +106,22 @@ class DreamerWM(nnx.Module):
         cfg: DreamerConfig,
     ) -> DreamerWMLosses:
         "Compute all the losses for the Dreamer world model, returning an object containing each one."
-        chex.assert_rank(x.image, 5)  # ensure batch and time dimension are present
+        chex.assert_rank(x.observation, 5 if cfg.observation_type == "image" else 3)
 
-        image_loss = nll(preds.image, x.image)
+        target = x.observation
+        if cfg.observation_type == "state" and cfg.symlog_states:
+            target = symlog(target)
+        reconstruction_loss = nll(preds.observation, target)
         continue_loss = optax.sigmoid_binary_cross_entropy(preds.cont, x.cont).mean()
         reward_loss = twohot_loss(preds, x, cfg.reward_encoding_max_exp)
         kl_loss = compute_balanced_kl(
             preds.latent_posterior, preds.latent_prior, cfg.kl_alpha
         )
 
-        chex.assert_rank([image_loss, reward_loss, continue_loss, kl_loss], 0)
+        chex.assert_rank([reconstruction_loss, reward_loss, continue_loss, kl_loss], 0)
 
         return DreamerWMLosses(
-            image_loss=image_loss,
+            reconstruction_loss=reconstruction_loss,
             reward_loss=reward_loss,
             continue_loss=continue_loss,
             kl_loss=kl_loss,

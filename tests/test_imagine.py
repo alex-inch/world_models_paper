@@ -6,7 +6,7 @@ import optax
 import pytest
 from flax import nnx
 
-from dreamer.actor_critic import Actor, Critic
+from dreamer.actor_critic import Actor, Critic, ReturnScaleState
 from dreamer.imagine import run_imagination_rollout
 from dreamer.training import actor_objective, critic_objective
 from dreamer.wm import DreamerConfig
@@ -121,11 +121,24 @@ def test_training_losses_update_only_their_own_module(dtype):
     critic_value_and_grad = nnx.value_and_grad(critic_objective)
 
     actor_before, critic_before = parameters(actor), parameters(critic)
-    (loss, (_, (features, targets, weights))), grads = actor_value_and_grad(
-        actor, critic, wm, initial_state(), horizon=2, key=jax.random.key(0)
+    return_scale_state = ReturnScaleState.init()
+    (
+        loss,
+        (_, (features, targets, weights), next_scale_state, return_scale),
+    ), grads = actor_value_and_grad(
+        actor,
+        critic,
+        wm,
+        initial_state(),
+        return_scale_state,
+        horizon=2,
+        key=jax.random.key(0),
     )
     assert np.isfinite(loss)
     assert loss.dtype == targets.dtype == weights.dtype == jnp.float32
+    assert return_scale.dtype == jnp.float32
+    assert float(return_scale) >= 1.0
+    assert int(next_scale_state.step) == 1
     assert set(grads) == {"actor_net"}
     assert features.shape == (2, 2, 3)
     assert targets.shape == (2, 2)

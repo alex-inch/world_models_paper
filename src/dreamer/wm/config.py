@@ -14,6 +14,7 @@ class DreamerConfig:
     num_latent_dists: int = 32
     action_dim: int = 3
     wm_hidden_dim: int = 1024
+    observation_type: Literal["image", "state"] = "image"
     img_height: int = 64
     img_width: int = 64
     img_channels: int = 3
@@ -26,7 +27,14 @@ class DreamerConfig:
     reward_encoding_bins: int = 127
     reward_encoding_max_exp: int = 9
     actor_entropy_weight: float = 1e-4
+    return_scale_decay: float = 0.99
     dtype: Literal["bfloat16", "float32", "float16"] = "float32"
+    state_dim: int | None = None
+    state_embed_dim: int = 128
+    state_hidden_dim: int = 128
+    symlog_states: bool = True
+    action_low: float | tuple[float, ...] = -1.0
+    action_high: float | tuple[float, ...] = 1.0
 
     @property
     def activation_fn(self) -> Callable:
@@ -38,6 +46,8 @@ class DreamerConfig:
 
     @property
     def embedding_dim(self) -> int:
+        if self.observation_type == "state":
+            return self.state_embed_dim
         return 2 * 2 * 384  # TODO: do this properly from the img_dims
 
     @property
@@ -57,7 +67,7 @@ class DreamerConfig:
 #   R - hidden dimension of recurrent network
 @chex.dataclass
 class DreamerBatch:
-    image:         Shaped[Array, "B T H W C"]
+    observation:   Shaped[Array, "B T H W C"] | Shaped[Array, "B T D"]
     reward:        Shaped[Array, "B T"]
     cont:          Shaped[Array, "B T"]
     prev_action:   Shaped[Array, "B T A"]
@@ -66,11 +76,11 @@ class DreamerBatch:
 
 @chex.dataclass
 class DreamerWMOut: 
-    image:            Shaped[Array, "B T H W C"]  # p(x_t | h_t, z_t)
-    reward:           Shaped[Array, "B T"]        # p(r_t | h_t, z_t)
+    observation:      Shaped[Array, "B T H W C"] | Shaped[Array, "B T D"]
+    reward:           Shaped[Array, "B T RewardBins"]  # p(r_t | h_t, z_t)
     cont:             Shaped[Array, "B T"]        # p(ɣ_t | h_t, z_t)
-    latent_prior:     Shaped[Array, "B T Z"]      # p(z_t | h_t)
-    latent_posterior: Shaped[Array, "B T Z"]      # p(z_t | h_t, x_t)
+    latent_prior:     Shaped[Array, "B T N K"]    # p(z_t | h_t)
+    latent_posterior: Shaped[Array, "B T N K"]    # p(z_t | h_t, x_t)
     latent_sample:    Shaped[Array, "B T Z"]      # z ~ p(z_t | h_t, x_t)
     hidden:           Shaped[Array, "B T R"]      # f(h_t | h_t1, z_t1, a_t1)
 # fmt: on
@@ -78,7 +88,7 @@ class DreamerWMOut:
 
 @chex.dataclass
 class DreamerWMLosses:
-    image_loss: Shaped[Array, ""]
+    reconstruction_loss: Shaped[Array, ""]
     reward_loss: Shaped[Array, ""]
     continue_loss: Shaped[Array, ""]
     kl_loss: Shaped[Array, ""]

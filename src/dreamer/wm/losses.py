@@ -14,19 +14,19 @@ from .world_model import DreamerBatch, DreamerWMOut
 
 
 def nll(
-    pred: Shaped[Array, "B T"] | Shaped[Array, "B T H W C"],
-    true: Shaped[Array, "B T"] | Shaped[Array, "B T H W C"],
+    pred: Shaped[Array, "B T"] | Shaped[Array, "B T D"] | Shaped[Array, "B T H W C"],
+    true: Shaped[Array, "B T"] | Shaped[Array, "B T D"] | Shaped[Array, "B T H W C"],
 ) -> Shaped[Array, ""]:
     "Computes the negative log likelihood for a unit Gaussian (i.e. the MSE)"
     # for numerical stability - ensure f32
     pred = pred.astype(jnp.float32)
     true = true.astype(jnp.float32)
-    chex.assert_rank([true, pred], {2, 5})  # expecting either scalar or image inputs
+    chex.assert_rank([true, pred], {2, 3, 5})
 
     # For Gaussians with unit covariance, the logprob is just the mean squared error,
     # and it's more efficient to compute that directly.
     mse = 0.5 * optax.losses.squared_error(pred, true)
-    # sum over pixels
+    # Sum over observation dimensions.
     mse = einops.reduce(mse, "B T ... -> B T", reduction="sum")
     return mse.mean()
 
@@ -57,7 +57,9 @@ def compute_balanced_kl(
     return kl.mean()
 
 
-def twohot_loss(preds, x, max_exp=9):
+def twohot_loss(
+    preds: DreamerWMOut, x: DreamerBatch, max_exp: int = 9
+) -> Shaped[Array, ""]:
     "Compute the symexp categorical loss described in Dreamerv3."
     B = get_bins(n_bins=preds.reward.shape[-1], max_exp=max_exp)
     r_scaled = symlog(x.reward.astype(jnp.float32))
@@ -71,19 +73,22 @@ def dreamer_wm_loss_fn(
     preds: DreamerWMOut, x: DreamerBatch, cfg: DreamerConfig
 ) -> DreamerWMLosses:
     "Compute all the losses for the Dreamer world model, returning an object containing each one."
-    chex.assert_rank(x.image, 5)  # ensure batch and time dimension are present
+    chex.assert_rank(x.observation, 5 if cfg.observation_type == "image" else 3)
 
-    image_loss = nll(preds.image, x.image)
+    target = x.observation
+    if cfg.observation_type == "state" and cfg.symlog_states:
+        target = symlog(target)
+    reconstruction_loss = nll(preds.observation, target)
     continue_loss = optax.sigmoid_binary_cross_entropy(preds.cont, x.cont).mean()
     reward_loss = twohot_loss(preds, x, cfg.reward_encoding_max_exp)
     kl_loss = compute_balanced_kl(
         preds.latent_posterior, preds.latent_prior, cfg.kl_alpha
     )
 
-    chex.assert_rank([image_loss, reward_loss, continue_loss, kl_loss], 0)
+    chex.assert_rank([reconstruction_loss, reward_loss, continue_loss, kl_loss], 0)
 
     return DreamerWMLosses(
-        image_loss=image_loss,
+        reconstruction_loss=reconstruction_loss,
         reward_loss=reward_loss,
         continue_loss=continue_loss,
         kl_loss=kl_loss,

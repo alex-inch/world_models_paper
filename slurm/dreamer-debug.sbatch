@@ -16,4 +16,4 @@ srun .venv/bin/python -u scripts/train_dreamer.py \
   --name "arc-${SLURM_JOB_ID}" \
   --backend cuda \
   --debug \
-  --buffer-size 8
+  --replay-capacity 128

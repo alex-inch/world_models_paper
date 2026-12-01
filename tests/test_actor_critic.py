@@ -4,7 +4,13 @@ import numpy as np
 import pytest
 from flax import nnx
 
-from dreamer.actor_critic import Actor, Critic, compute_td_lambda_returns
+from dreamer.actor_critic import (
+    Actor,
+    Critic,
+    ReturnScaleState,
+    compute_td_lambda_returns,
+    update_return_scale,
+)
 from dreamer.wm import DreamerConfig
 from dreamer.wm.rssm import RSSMOut
 
@@ -33,8 +39,8 @@ def test_actor_and_critic_return_bounded_actions_and_scalar_values(dtype):
     assert action_dist.entropy().shape == (2, 3)
     assert actions.dtype == values.dtype == action_dist.entropy().dtype == jnp.float32
     assert action_dist.loc.dtype == action_dist.scale.dtype == jnp.float32
-    assert np.all(np.asarray(actions) >= [-1, 0, 0])
-    assert np.all(np.asarray(actions) <= [1, 1, 1])
+    assert np.all(np.asarray(actions) >= -1)
+    assert np.all(np.asarray(actions) <= 1)
 
 
 def test_actor_extreme_outputs_keep_finite_bounded_parameters_and_gradients():
@@ -48,10 +54,10 @@ def test_actor_extreme_outputs_keep_finite_bounded_parameters_and_gradients():
     features = jnp.zeros((2, 3, cfg.latent_dim + cfg.wm_hidden_dim))
 
     distribution = actor(features)
-    assert np.all(np.asarray(distribution.loc) >= [-1, 0, 0])
-    assert np.all(np.asarray(distribution.loc) <= [1, 1, 1])
-    assert np.all(np.asarray(distribution.scale) >= [0.1, 0.05, 0.05])
-    assert np.all(np.asarray(distribution.scale) <= [2.1, 1.05, 1.05])
+    assert np.all(np.asarray(distribution.loc) >= -1)
+    assert np.all(np.asarray(distribution.loc) <= 1)
+    assert np.all(np.asarray(distribution.scale) >= 0.1)
+    assert np.all(np.asarray(distribution.scale) <= 2.1)
 
     @nnx.jit
     @nnx.value_and_grad
@@ -113,6 +119,43 @@ def test_td_lambda_scan_matches_explicit_n_step_returns():
 
     assert actual.shape == rewards.shape
     np.testing.assert_allclose(actual, expected, rtol=1e-5, atol=1e-5)
+
+
+def test_return_scale_tracks_percentile_range_with_floor_and_stop_gradient():
+    state = ReturnScaleState.init()
+    large = jnp.linspace(0.0, 100.0, 101).reshape(1, -1)
+    expected_range = float(np.percentile(large, 95) - np.percentile(large, 5))
+
+    # Step 1 bias correction matches the batch range immediately.
+    state, scale = update_return_scale(state, large, decay=0.99)
+    np.testing.assert_allclose(scale, expected_range, rtol=1e-5)
+    assert int(state.step) == 1
+
+    # Small return spreads are floored at 1.0.
+    small = jnp.linspace(0.0, 0.2, 21).reshape(1, -1)
+    _, small_scale = update_return_scale(ReturnScaleState.init(), small, decay=0.99)
+    np.testing.assert_allclose(small_scale, 1.0)
+
+    # Scaling divides actor reward_loss without flowing gradients through scale or scaling targets.
+    cfg = DreamerConfig(
+        wm_hidden_dim=4, num_latent_dists=2, num_latent_classes=2, agent_hidden_dim=8
+    )
+    dist = Actor(cfg, nnx.Rngs(0))(jnp.zeros((1, 4, 8)))
+    rewards = jnp.array([[10.0, 20.0, 30.0, 40.0]])
+    continues = jnp.ones((1, 4))
+    values = jnp.zeros((1, 5))
+    unscaled, raw_targets, _ = Actor.loss_fn(cfg, rewards, continues, values, dist)
+    scaled, scaled_targets, _ = Actor.loss_fn(
+        cfg, rewards, continues, values, dist, return_scale=scale
+    )
+    np.testing.assert_allclose(scaled.reward_loss, unscaled.reward_loss / scale, rtol=1e-5)
+    np.testing.assert_allclose(scaled_targets, raw_targets)
+    grad_wrt_scale = jax.grad(
+        lambda s: Actor.loss_fn(
+            cfg, rewards, continues, values, dist, return_scale=s
+        )[0].loss
+    )(scale)
+    np.testing.assert_array_equal(grad_wrt_scale, 0.0)
 
 
 def test_diagnostic_loss_contributions_average_to_training_losses():

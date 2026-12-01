@@ -134,7 +134,7 @@ def test_per_frame_world_model_losses_match_training_reductions(models, episode)
     features = state.joint_latent
     reward, continuation = wm._predict_reward_and_continue(features)
     predictions = DreamerWMOut(
-        image=wm.decoder(features),
+        observation=wm.decoder(features),
         reward=reward,
         cont=continuation,
         latent_prior=state.prior,
@@ -143,7 +143,7 @@ def test_per_frame_world_model_losses_match_training_reductions(models, episode)
         hidden=state.hidden,
     )
     batch = DreamerBatch(
-        image=jnp.asarray(episode["images"])[None].astype(jnp.float32) / 255 - 0.5,
+        observation=jnp.asarray(episode["images"])[None].astype(jnp.float32) / 255 - 0.5,
         prev_action=jnp.asarray(episode["prev_actions"])[None],
         reward=jnp.asarray(episode["rewards"])[None],
         cont=jnp.asarray(episode["continues"])[None],
@@ -156,7 +156,7 @@ def test_per_frame_world_model_losses_match_training_reductions(models, episode)
     ):
         np.testing.assert_allclose(np.mean(frame_losses), mean_loss, rtol=1e-5)
     np.testing.assert_allclose(
-        episode["image_loss"].mean(), expected.image_loss, rtol=1e-5
+        episode["image_loss"].mean(), expected.reconstruction_loss, rtol=1e-5
     )
     np.testing.assert_allclose(
         episode["reward_loss"].mean(), expected.reward_loss, rtol=1e-5

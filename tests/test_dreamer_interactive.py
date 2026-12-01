@@ -53,6 +53,8 @@ def models():
         agent_hidden_dim=8,
         discount=0.8,
         td_lambda=0.7,
+        action_low=tuple(DrivingEnv.action_space.low),
+        action_high=tuple(DrivingEnv.action_space.high),
     )
     return {
         "world_model": DreamerWM(config, rngs=nnx.Rngs(0)),

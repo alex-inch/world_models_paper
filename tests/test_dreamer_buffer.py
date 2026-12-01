@@ -131,7 +131,7 @@ def test_collection_retains_history_and_aligned_complete_episodes():
         assert envs.envs[0].seeds[0] != envs.envs[0].seeds[-1]
 
         batch, context = get_batch(buffer, 16, 3, jax.random.key(1))
-        embeddings = batch.image.mean(axis=(-3, -2, -1))[..., None]
+        embeddings = batch.observation.mean(axis=(-3, -2, -1))[..., None]
         _, (hidden, latent, _, _) = world_model.rssm.unroll(
             context.initial_state, (embeddings, batch.prev_action, batch.is_first)
         )
@@ -200,7 +200,7 @@ def test_sampling_returns_starting_memory_and_actual_episode_resets(
     batch, context = get_batch(replay_buffer, 16, seq_length, jax.random.key(0))
     positions = context.batch_indices, context.time_indices
     starts = context.batch_indices[:, 0], context.time_indices[:, 0]
-    np.testing.assert_array_equal(batch.image, replay_buffer.obs[positions])
+    np.testing.assert_array_equal(batch.observation, replay_buffer.obs[positions])
     np.testing.assert_array_equal(batch.prev_action, replay_buffer.acts[positions])
     np.testing.assert_array_equal(batch.reward, replay_buffer.rewards[positions])
     np.testing.assert_array_equal(batch.cont, replay_buffer.conts[positions])

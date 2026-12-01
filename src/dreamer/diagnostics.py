@@ -54,7 +54,7 @@ def _predict_action(wm, state, action):
 
 @nnx.jit(static_argnames="horizon")
 def _reference_diagnostics(wm, actor, critic, target_critic, batch, starts, horizon):
-    initial_state = wm.rssm.initialize_state(batch.image.shape[0])
+    initial_state = wm.rssm.initialize_state(batch.observation.shape[0])
     states = wm.run_rssm(batch, initial_state)
     reward_logits, _ = wm._predict_reward_and_continue(states.joint_latent)
 
@@ -141,10 +141,10 @@ def reference_metrics(wm, actor, critic, target_critic, batch, *, horizon=15):
     # Evaluating diagnostics must not advance the training model's RNG streams.
     wm = nnx.clone(wm, arrays=True)
     nnx.reseed(wm, default=500_001)
-    context = min(5, batch.image.shape[1] - 1)
-    horizon = min(horizon, batch.image.shape[1] - context)
+    context = min(5, batch.observation.shape[1] - 1)
+    horizon = min(horizon, batch.observation.shape[1] - context)
     starts = np.unique(
-        np.linspace(context - 1, batch.image.shape[1] - horizon - 1, 8, dtype=int)
+        np.linspace(context - 1, batch.observation.shape[1] - horizon - 1, 8, dtype=int)
     )
     data = jax.device_get(
         _reference_diagnostics(
@@ -157,7 +157,7 @@ def reference_metrics(wm, actor, critic, target_critic, batch, *, horizon=15):
     metrics["eval/reward/posterior_mae"] = float(np.abs(error).mean())
     metrics["eval/reward/posterior_bias"] = float(error.mean())
     metrics["eval/reward/posterior_trace"] = _line_plot(
-        np.arange(1, batch.image.shape[1]),
+        np.arange(1, batch.observation.shape[1]),
         {
             "Actual": data["recorded_reward"][0],
             "Posterior prediction": data["posterior_reward"][0],
@@ -316,7 +316,7 @@ def evaluate_rollouts(
     is_first = is_first.at[:, 0].set(True)
 
     batch = DreamerBatch(
-        image=images,
+        observation=images,
         prev_action=buffer.acts[:1],
         reward=buffer.rewards[:1],
         cont=buffer.conts[:1],
@@ -333,9 +333,9 @@ def evaluate_rollouts(
         reference_length = min(256, episode_length)
         fixed_batch = jax.tree.map(lambda x: x[:, :reference_length].copy(), batch)
 
-    initial_state = world_model.rssm.initialize_state(batch.image.shape[0])
+    initial_state = world_model.rssm.initialize_state(batch.observation.shape[0])
     predictions = world_model(batch, initial_state)
-    reconstruction = predictions.image[0]
+    reconstruction = predictions.observation[0]
 
     # Start from a posterior state after five observations, then stop using images.
     # Repeat this pattern throughout the recording, batching the imagined branches.

@@ -37,12 +37,12 @@ class CountingWorldModel(nnx.Module):
 
     def run_rssm(self, batch, initial_state):
         self.rngs()  # Like the real RSSM, observing a sequence advances an RNG stream.
-        shape = batch.image.shape[:2]
+        shape = batch.observation.shape[:2]
         hidden, latent = initial_state
         assert hidden.shape == (shape[0], 1)
         assert latent.shape == (shape[0], 2)
         return RSSMOut(
-            hidden=batch.image[..., 0, 0, :1] + hidden[:, None],
+            hidden=batch.observation[..., 0, 0, :1] + hidden[:, None],
             latent_sample=jnp.broadcast_to(jnp.array([1.0, 0.0]), (*shape, 2))
             + latent[:, None],
             prior=jnp.zeros((*shape, 1, 2)),
@@ -81,7 +81,7 @@ class LinearCritic(nnx.Module):
 def reference_batch():
     time = jnp.arange(8, dtype=jnp.float32)
     return DreamerBatch(
-        image=time[None, :, None, None, None],
+        observation=time[None, :, None, None, None],
         prev_action=jnp.stack([time, time * 0, time * 0], axis=-1)[None],
         reward=100 + time[None],
         cont=jnp.ones((1, 8)),
@@ -178,7 +178,7 @@ def test_eval_returns_stop_at_first_episode_end(monkeypatch, last_continue):
                 hidden=state.hidden,
                 latent_sample=state.latent_sample,
                 latent_prior=state.prior,
-                image=jnp.zeros_like(batch.image),
+                observation=jnp.zeros_like(batch.observation),
             )
 
         def decoder(self, features):
@@ -231,7 +231,7 @@ def test_eval_video_repeats_context_and_imagination_in_sync(monkeypatch, fps):
         def __call__(self, batch, initial_state):
             # Posterior states jump ten units per frame; imagination advances
             # only one. This makes resets and off-by-one errors visible.
-            hidden = (10 * jnp.arange(batch.image.shape[1], dtype=jnp.float32))[
+            hidden = (10 * jnp.arange(batch.observation.shape[1], dtype=jnp.float32))[
                 None, :, None
             ] + initial_state[0][:, None]
             latent = jnp.broadcast_to(jnp.array([1.0, 0.0]), (1, len(hidden[0]), 2))
@@ -239,7 +239,7 @@ def test_eval_video_repeats_context_and_imagination_in_sync(monkeypatch, fps):
                 hidden=hidden,
                 latent_sample=latent,
                 latent_prior=jnp.zeros((1, len(hidden[0]), 1, 2)),
-                image=self.decoder(jnp.concatenate([hidden, latent], axis=-1)),
+                observation=self.decoder(jnp.concatenate([hidden, latent], axis=-1)),
             )
 
         def decoder(self, features):

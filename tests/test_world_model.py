@@ -23,7 +23,7 @@ def get_data(rngs) -> DreamerBatch:
     is_first = is_first.at[:, 2].set(True)
 
     return DreamerBatch(
-        image=imgs,
+        observation=imgs,
         reward=reward,
         cont=cont,
         prev_action=action,
@@ -39,11 +39,13 @@ def run_wm():
         num_latent_dists=5,
         action_dim=ACTION_DIM,
         wm_hidden_dim=HIDDEN_DIM,
+        observation_type="image",
+        state_dim=7,
         img_channels=N_CHANNELS,
     )
     model = DreamerWM(cfg, rngs=rngs)
     batch = get_data(rngs)
-    out = model(batch, model.rssm.initialize_state(batch.image.shape[0]))
+    out = model(batch, model.rssm.initialize_state(batch.observation.shape[0]))
 
     return model, cfg, batch, out
 
@@ -51,7 +53,7 @@ def run_wm():
 def test_world_model_shapes(run_wm):
     _model, cfg, _batch, out = run_wm
 
-    assert out.image.shape == (
+    assert out.observation.shape == (
         BATCH_SIZE,
         SEQ_LENGTH,
         cfg.img_height,
@@ -99,7 +101,7 @@ def test_kl_gradient_flow(run_wm):
     # If alpha is 1.0, there should be no gradient to the prior network, and vice versa
     @nnx.grad
     def test_loss(model: DreamerWM, batch, alpha):
-        out = model(batch, model.rssm.initialize_state(batch.image.shape[0]))
+        out = model(batch, model.rssm.initialize_state(batch.observation.shape[0]))
         kl = compute_balanced_kl(out.latent_posterior, out.latent_prior, alpha)
         return kl
 

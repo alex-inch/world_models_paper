@@ -173,7 +173,7 @@ def get_batch(
 
     positions = (batch_indices, time_indices)
     batch = DreamerBatch(
-        image=state.obs[positions],
+        observation=state.obs[positions],
         prev_action=state.acts[positions],
         cont=state.conts[positions],
         reward=state.rewards[positions],

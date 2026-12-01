@@ -3,22 +3,32 @@
 from jax.lax import stop_gradient as sg
 from jaxtyping import Array, Float
 
-from dreamer.actor_critic import Actor, Critic
+from dreamer.actor_critic import (
+    Actor,
+    ActorLoss,
+    Critic,
+    ReturnScaleState,
+    compute_td_lambda_returns,
+    update_return_scale,
+)
 from dreamer.imagine import run_imagination_rollout
 from dreamer.wm import DreamerBatch, DreamerWM
-from dreamer.wm.rssm import RSSMOut
+from dreamer.wm.config import DreamerWMLosses
+from dreamer.wm.rssm import RSSMCarry, RSSMOut
+
+type CriticData = tuple[Float[Array, "B T D"], Float[Array, "B T"], Float[Array, "B T"]]
 
 
 def wm_objective(
-    wm: DreamerWM, batch: DreamerBatch, initial_state: tuple[Array, Array]
-):
+    wm: DreamerWM, batch: DreamerBatch, initial_state: RSSMCarry
+) -> tuple[Float[Array, ""], tuple[DreamerWMLosses, RSSMOut]]:
     preds = wm(batch, initial_state)
     losses = wm.loss_fn(preds, batch, wm.cfg)
     loss = (
         wm.cfg.kl_beta * losses.kl_loss
         + losses.continue_loss
         + losses.reward_loss
-        + losses.image_loss
+        + losses.reconstruction_loss
     )
 
     # Return these to avoid having to recompute them later in training steps.
@@ -36,9 +46,13 @@ def actor_objective(
     target_critic: Critic,
     wm: DreamerWM,
     initial_states: RSSMOut,  # [B H], [B Z]
+    return_scale_state: ReturnScaleState,
     horizon: int,
     key: Array,
-):
+) -> tuple[
+    Float[Array, ""],
+    tuple[ActorLoss, CriticData, ReturnScaleState, Float[Array, ""]],
+]:
     rollout, rewards, conts = run_imagination_rollout(
         wm,
         actor,
@@ -47,13 +61,21 @@ def actor_objective(
         horizon=horizon,
         key=key,
     )
-    losses, targets, weights = actor.loss_fn(
-        actor.cfg, rewards, conts, rollout.value, rollout.action_dist
+    td_return = compute_td_lambda_returns(actor.cfg, rewards, conts, rollout.value)
+    return_scale_state, return_scale = update_return_scale(
+        return_scale_state, td_return, actor.cfg.return_scale_decay
     )
-    # Split out the data for the critic to use in its loss function
-    critic_data = (sg(rollout.state.joint_latent[:, :-1]), sg(targets), weights)
+    losses, weights = actor.loss_from_returns(
+        actor.cfg,
+        td_return,
+        conts,
+        rollout.action_dist,
+        return_scale=return_scale,
+    )
+    # Split out the data for the critic to use in its loss function (targets stay unscaled).
+    critic_data = (sg(rollout.state.joint_latent[:, :-1]), sg(td_return), weights)
     # which contains all the terms for posterity
-    return losses.loss, (losses, critic_data)
+    return losses.loss, (losses, critic_data, return_scale_state, return_scale)
 
 
 def critic_objective(
@@ -61,6 +83,6 @@ def critic_objective(
     features: Float[Array, "B T D"],
     targets: Float[Array, "B T"],
     weights: Float[Array, "B T"],
-):
+) -> Float[Array, ""]:
     values = critic(features)
     return critic.loss_fn(values, targets, weights)

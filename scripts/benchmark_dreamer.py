@@ -693,71 +693,49 @@ def model_cases(args, report):
 
 
 def learning_cases(args, report, wm, actor, cfg):
-    """Use the real learner on synthetic replay, with frozen acting models."""
+    """Use the agent learning kernel on synthetic batches, with frozen acting models."""
     import jax
     import jax.numpy as jnp
-    import optax
     from flax import nnx
-    from train_dreamer import TrainArgs, model_learning_step
+    from jaxtyping import Array, Float
 
-    from dreamer.actor_critic import Critic
-    from dreamer.buffer import choose_action, init_buffer
+    from dreamer import Dreamer
+    from dreamer.agent import _train_step
+    from dreamer.buffer import choose_action
+    from dreamer.wm import DreamerBatch
     from wm.utils.obs import crop_obs, normalise_obs
 
-    learner_wm, learner_actor = (
-        nnx.clone(wm, arrays=True),
-        nnx.clone(actor, arrays=True),
+    learner = Dreamer(
+        (cfg.img_height, cfg.img_width, cfg.img_channels), cfg.action_dim,
+        config=cfg, seed=args.seed, batch_size=args.batch_size,
+        sequence_length=args.seq_length, learning_starts=0,
     )
-    critic = Critic(cfg, rngs=nnx.Rngs(args.seed + 3))
-    target = nnx.clone(critic, arrays=True)
-    train_args = TrainArgs(
-        name="benchmark",
-        cfg=cfg,
-        batch_size=args.batch_size,
-        seq_length=args.seq_length,
+    nnx.update(learner.world_model, nnx.state(wm))
+    nnx.update(learner.actor, nnx.state(actor))
+    shape = args.batch_size, args.seq_length + 1
+    batch = DreamerBatch(
+        observation=jnp.zeros((*shape, cfg.img_height, cfg.img_width, cfg.img_channels), dtype=cfg.dtype),
+        prev_action=jnp.zeros((*shape, cfg.action_dim), dtype=cfg.dtype),
+        reward=jnp.zeros(shape, dtype=jnp.float32),
+        cont=jnp.ones(shape).at[:, -1].set(0),
+        is_first=jnp.zeros(shape, dtype=bool).at[:, 0].set(True),
     )
-    optimizers = [
-        nnx.Optimizer(
-            model,
-            tx=optax.chain(
-                optax.adaptive_grad_clip(0.3), optax.adamw(lr, eps=train_args.adamw_eps)
-            ),
-            wrt=nnx.Param,
-        )
-        for model, lr in (
-            (learner_wm, train_args.wm_lr),
-            (learner_actor, train_args.actor_lr),
-            (critic, train_args.actor_lr),
-        )
-    ]
-    replay = init_buffer(capacity=8, seq_length=args.seq_length + 1, cfg=cfg)
-    # Valid full episodes. Synthetic data isolates compute; this is not a learning-quality experiment.
-    replay = replay.replace(
-        full=jnp.asarray(True), conts=jnp.ones_like(replay.conts).at[:, -1].set(0)
-    )
+    initial_state = learner.world_model.rssm.initialize_state(args.batch_size)
+    return_scale_state = learner._return_scale_state
     key = jax.random.key(args.seed)
 
-    def update():
-        nonlocal key, replay
+    def update() -> dict[str, Float[Array, ""]]:
+        nonlocal key, return_scale_state
         key, subkey = jax.random.split(key)
-        metrics, replay = model_learning_step(
-            learner_wm,
-            optimizers[0],
-            learner_actor,
-            optimizers[1],
-            critic,
-            optimizers[2],
-            target,
-            replay,
-            train_args,
-            subkey,
+        metrics, _, return_scale_state = _train_step(
+            learner._learner, batch, initial_state, return_scale_state, subkey
         )
         return metrics
 
     started = perf_counter()
     for _ in range(3):
         metrics = update()
-        float(metrics["ac/targets"].mean())
+        float(metrics["critic/loss"])
     report.add("learn_warmup", wall_s=perf_counter() - started)
     for repeat in range(args.repeats):
         for mode in ("sync_each_update", "sync_at_end"):
@@ -765,13 +743,10 @@ def learning_cases(args, report, wm, actor, cfg):
             for _ in range(args.learning_steps):
                 metrics = update()
                 if mode == "sync_each_update":
-                    float(metrics["ac/targets"].mean())
-            jax.block_until_ready((metrics, replay))
+                    float(metrics["critic/loss"])
+            jax.block_until_ready((metrics, nnx.state(learner._learner), return_scale_state))
             report.add(
-                "learning",
-                mode=mode,
-                repeat=repeat,
-                updates=args.learning_steps,
+                "learning", mode=mode, repeat=repeat, updates=args.learning_steps,
                 wall_s=perf_counter() - started,
             )
 
@@ -818,7 +793,7 @@ def learning_cases(args, report, wm, actor, cfg):
                         while updates < due:
                             metrics = update()
                             # Match the current learner's per-update host synchronisation.
-                            float(metrics["ac/targets"].mean())
+                            float(metrics["critic/loss"])
                             updates += 1
                         if mode == "overlap":
                             result = envs.step_wait()
@@ -827,7 +802,7 @@ def learning_cases(args, report, wm, actor, cfg):
                         # which will arrive one iteration after the terminal observation.
                         first = jnp.asarray(reset_pending)
                         reset_pending = terminated | truncated
-                    jax.block_until_ready(replay)
+                    jax.block_until_ready((nnx.state(learner._learner), return_scale_state))
                     wall = perf_counter() - started
                     report.add(
                         "overlap",

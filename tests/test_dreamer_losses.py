@@ -19,14 +19,14 @@ def reward_case():
         kl_alpha=0.3,
     )
     batch = DreamerBatch(
-        image=jnp.zeros((1, 5, 1, 1, 1)),
+        observation=jnp.zeros((1, 5, 1, 1, 1)),
         reward=symexp(jnp.array([[-10, -1.5, 0, 1.5, 10]])),
         cont=jnp.ones((1, 5)),
         prev_action=jnp.zeros((1, 5, cfg.action_dim)),
         is_first=jnp.array([[True, False, False, False, False]]),
     )
     preds = DreamerWMOut(
-        image=jnp.zeros_like(batch.image),
+        observation=jnp.zeros_like(batch.observation),
         reward=jnp.array([[
             [2, -1, 0, 1, -2],
             [0, 3, -1, 2, -2],
@@ -99,6 +99,6 @@ def test_world_model_loss_uses_configured_reward_limits(loss_fn, reward_case):
     expected = -(labels * jax.nn.log_softmax(preds.reward)).sum(axis=-1).mean()
     losses = loss_fn(preds, batch, cfg)
     assert jnp.allclose(losses.reward_loss, expected)
-    assert losses.image_loss == 0
+    assert losses.reconstruction_loss == 0
     assert jnp.allclose(losses.continue_loss, jnp.log(2))
     assert losses.kl_loss == 0

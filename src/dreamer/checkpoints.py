@@ -1,4 +1,7 @@
-"""Save model snapshots for evaluation and inspection."""
+"""Save model snapshots for evaluation and inspection.
+
+TODO: If training resume from checkpoints is added, also persist ReturnScaleState.
+"""
 
 import json
 from dataclasses import asdict

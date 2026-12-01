@@ -3,11 +3,46 @@ import jax
 import jax.numpy as jnp
 from einops import pack, rearrange
 from flax import nnx
-from jaxtyping import Array, Float
+from jaxtyping import Array, Float, Int
 
 from dreamer.truncated_normal import TruncatedNormal
 
 from .wm import DreamerConfig
+
+
+@chex.dataclass
+class ReturnScaleState:
+    """EMA state for DreamerV3's 5th-95th inter-percentile return range."""
+
+    low: Float[Array, ""]
+    high: Float[Array, ""]
+    step: Int[Array, ""]
+
+    @classmethod
+    def init(cls) -> "ReturnScaleState":
+        return cls(
+            low=jnp.array(0.0, dtype=jnp.float32),
+            high=jnp.array(0.0, dtype=jnp.float32),
+            step=jnp.array(0, dtype=jnp.int32),
+        )
+
+
+def update_return_scale(
+    state: ReturnScaleState,
+    returns: Float[Array, "Batch Time"],
+    decay: float,
+) -> tuple[ReturnScaleState, Float[Array, ""]]:
+    """Update the EMA of the 5th/95th return percentiles and return max(1, S)."""
+    detached = jax.lax.stop_gradient(returns.astype(jnp.float32))
+    p5, p95 = jnp.percentile(detached, jnp.array([5.0, 95.0]))
+    decay_f = jnp.asarray(decay, dtype=jnp.float32)
+    low = decay_f * state.low + (1.0 - decay_f) * p5
+    high = decay_f * state.high + (1.0 - decay_f) * p95
+    step = state.step + 1
+    # Bias correction so early steps aren't pulled toward 0.
+    correction = 1.0 - decay_f**step
+    scale = jnp.maximum(1.0, (high - low) / correction)
+    return ReturnScaleState(low=low, high=high, step=step), scale
 
 
 @chex.dataclass
@@ -21,7 +56,7 @@ class ActorLoss:
 
 
 class Actor(nnx.Module):
-    def __init__(self, cfg: DreamerConfig, rngs: nnx.Rngs):
+    def __init__(self, cfg: DreamerConfig, rngs: nnx.Rngs) -> None:
         self.cfg = cfg
         input_dim = cfg.latent_dim + cfg.wm_hidden_dim
 
@@ -40,12 +75,12 @@ class Actor(nnx.Module):
 
     def __call__(self, x: Float[Array, "... Z+H"]) -> TruncatedNormal:
         raw_mean, raw_std = jnp.split(self.actor_net(x), 2, axis=-1)
-        lower = jnp.array([-1.0, 0.0, 0.0])
-        upper = jnp.array([1.0, 1.0, 1.0])
+        lower = jnp.array(self.cfg.action_low, dtype=jnp.float32)
+        upper = jnp.array(self.cfg.action_high, dtype=jnp.float32)
         midpoint = (lower + upper) / 2
         half_range = (upper - lower) / 2
 
-        # Bound the parameters in [-1, 1] coordinates, then rescale for CarRacing.
+        # Bound the parameters in normalized coordinates, then rescale.
         mean = midpoint + half_range * jnp.tanh(raw_mean)
         std = half_range * (2 * jax.nn.sigmoid(raw_std / 2) + 0.1)
         # Batch the bounds so the imagination scan stacks all distribution parameters consistently.
@@ -57,26 +92,20 @@ class Actor(nnx.Module):
         )
 
     @staticmethod
-    def loss_fn(
+    def loss_from_returns(
         cfg: DreamerConfig,
-        rewards: Float[Array, "Batch Time"],
+        td_return: Float[Array, "Batch Time"],
         continues: Float[Array, "Batch Time"],
-        values: Float[Array, "Batch Time+1"],
         action_dists: TruncatedNormal,  # Samples are shape [B T A]
         *,
+        return_scale: Float[Array, ""] | float = 1.0,
         per_step: bool = False,
-    ) -> tuple[ActorLoss, Float[Array, "Batch Time"], Float[Array, "Batch Time"]]:
-        # We need an extra value - one for each transition + the terminal value
-        B, T = rewards.shape
-        chex.assert_shape(continues, (B, T))
-        chex.assert_shape(values, (B, T + 1))
-
-        td_return = compute_td_lambda_returns(cfg, rewards, continues, values)
-
+    ) -> tuple[ActorLoss, Float[Array, "Batch Time"]]:
         # The actor *maximises* the return, so we return the negative value,
         # which the optimiser will minimise, plus an entropy term to encourage exploration
         weights = compute_step_weights(continues, cfg.discount)
-        reward_loss = -(weights * td_return)
+        scale = jax.lax.stop_gradient(jnp.asarray(return_scale, dtype=jnp.float32))
+        reward_loss = -(weights * td_return / scale)
         entropy_loss = -cfg.actor_entropy_weight * (weights * action_dists.entropy())
         if not per_step:
             reward_loss = reward_loss.mean()
@@ -87,13 +116,39 @@ class Actor(nnx.Module):
                 reward_loss=reward_loss,
                 entropy_loss=entropy_loss,
             ),
-            td_return,
             weights,
         )
 
+    @staticmethod
+    def loss_fn(
+        cfg: DreamerConfig,
+        rewards: Float[Array, "Batch Time"],
+        continues: Float[Array, "Batch Time"],
+        values: Float[Array, "Batch Time+1"],
+        action_dists: TruncatedNormal,  # Samples are shape [B T A]
+        *,
+        return_scale: Float[Array, ""] | float = 1.0,
+        per_step: bool = False,
+    ) -> tuple[ActorLoss, Float[Array, "Batch Time"], Float[Array, "Batch Time"]]:
+        # We need an extra value - one for each transition + the terminal value
+        B, T = rewards.shape
+        chex.assert_shape(continues, (B, T))
+        chex.assert_shape(values, (B, T + 1))
+
+        td_return = compute_td_lambda_returns(cfg, rewards, continues, values)
+        losses, weights = Actor.loss_from_returns(
+            cfg,
+            td_return,
+            continues,
+            action_dists,
+            return_scale=return_scale,
+            per_step=per_step,
+        )
+        return losses, td_return, weights
+
 
 class Critic(nnx.Module):
-    def __init__(self, cfg: DreamerConfig, rngs: nnx.Rngs):
+    def __init__(self, cfg: DreamerConfig, rngs: nnx.Rngs) -> None:
         self.cfg = cfg
         input_dim = cfg.latent_dim + cfg.wm_hidden_dim
 
@@ -119,7 +174,7 @@ class Critic(nnx.Module):
         weights: Float[Array, "B T"],
         *,
         per_step: bool = False,
-    ):
+    ) -> Float[Array, "..."]:
         losses = weights * (values - targets) ** 2
         return losses if per_step else losses.mean()
 
@@ -139,7 +194,12 @@ def compute_td_lambda_returns(
         out_axes=(1, nnx.Carry),
         reverse=True,
     )
-    def _compute_lambda_return(r_t: Array, c_t: Array, v_t1: Array, G_t1: Array):
+    def _compute_lambda_return(
+        r_t: Float[Array, " B"],
+        c_t: Float[Array, " B"],
+        v_t1: Float[Array, " B"],
+        G_t1: Float[Array, " B"],
+    ) -> tuple[Float[Array, " B"], Float[Array, " B"]]:
         G_t = r_t + discount * c_t * ((1 - lam) * v_t1 + lam * G_t1)
         # first output stores the results per-timestep, the second acts as the carry
         return G_t, G_t
@@ -150,7 +210,9 @@ def compute_td_lambda_returns(
     return target
 
 
-def compute_step_weights(continues: Float[Array, "B T"], discount: float):
+def compute_step_weights(
+    continues: Float[Array, "B T"], discount: float
+) -> Float[Array, "B T"]:
     """Dreamer discounts subsequent steps contributing to the loss based on their continue
     prediction. Ie. if we think a step should come *after* the end of an episode (cont_i=0),
     then we want to disregard any contribution it makes to the loss.

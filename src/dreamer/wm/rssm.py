@@ -2,14 +2,17 @@ from typing import Any
 
 import chex
 import jax
-from jax.lax import stop_gradient as sg
 import jax.numpy as jnp
 from einops import einsum, pack, rearrange
 from flax import nnx
-from flax.nnx.nn.recurrent import Carry
-from jaxtyping import Array, Shaped
+from jax.lax import stop_gradient as sg
+from jaxtyping import Array, Bool, Float, Shaped
+
+from dreamer.preprocessing import symlog
 
 from .config import DreamerConfig
+
+type RSSMCarry = tuple[Float[Array, "B H"], Float[Array, "B Z"]]
 
 
 @chex.dataclass
@@ -28,7 +31,7 @@ class RSSMOut:
 
 
 class RSSM(nnx.Module):
-    def __init__(self, cfg: DreamerConfig, rngs: nnx.Rngs):
+    def __init__(self, cfg: DreamerConfig, rngs: nnx.Rngs) -> None:
         self.cfg = cfg
         self.rngs = rngs
 
@@ -64,7 +67,7 @@ class RSSM(nnx.Module):
         draw = rearrange(draw, "B N K -> B (N K)")
         return draw.astype(self.cfg.dtype)
 
-    def initialize_state(self, batch_dim: int) -> Carry:
+    def initialize_state(self, batch_dim: int) -> RSSMCarry:
         rnn_input_shape = (batch_dim, self.cfg.rnn_in_features)
         hidden = self.gru.initialize_carry(rnn_input_shape, self.rngs)
         hidden = hidden.astype(self.cfg.dtype)  # nnx always inits to f32
@@ -78,10 +81,21 @@ class RSSM(nnx.Module):
     @nnx.scan(in_axes=(None, nnx.Carry, 1), out_axes=(nnx.Carry, 1))
     def unroll(
         self,
-        state: tuple[Shaped[Array, "B H"], Shaped[Array, "B Z"]],
-        inputs: tuple[Shaped[Array, "B ..."], ...],
-    ):
+        state: RSSMCarry,
+        inputs: tuple[Float[Array, "B E"], Float[Array, "B A"], Bool[Array, " B"]],
+    ) -> tuple[
+        RSSMCarry,
+        tuple[
+            Float[Array, "B H"],
+            Float[Array, "B Z"],
+            Float[Array, "B NK"],
+            Float[Array, "B NK"],
+        ],
+    ]:
         embedding, prev_action, is_first = inputs
+        # Environment actions stay float32 even when the recurrent model uses
+        # reduced precision. Keep reset masking from promoting the scan carry.
+        prev_action = prev_action.astype(self.cfg.dtype)
         # The sequences are packed in end-to-end, so sometimes they will contain the first
         # states of a sequence. In that case, we want to reset the model state, containing
         # the deterministic hidden and the stochastic latent, as well as ignoring the action.
@@ -154,7 +168,7 @@ class RSSM(nnx.Module):
         prior = rearrange(prior, "... (N K) -> ... N K", N=N, K=K)
         return RSSMOut(hidden=hidden, latent_sample=latent, prior=prior)
 
-    def imagine_step(self, rssm_state: RSSMOut, action: Array):
+    def imagine_step(self, rssm_state: RSSMOut, action: Float[Array, "B A"]) -> RSSMOut:
         h, z = rssm_state.hidden, rssm_state.latent_sample
 
         # Update hidden state
@@ -173,10 +187,52 @@ class RSSM(nnx.Module):
         return RSSMOut(hidden=h, latent_sample=z, prior=prior)
 
 
+class StateEncoder(nnx.Module):
+    """Embed a flat state/proprioception vector for the unchanged RSSM."""
+
+    def __init__(self, cfg: DreamerConfig, *, rngs: nnx.Rngs) -> None:
+        self.cfg = cfg
+        assert cfg.state_dim is not None
+        self.layers = nnx.Sequential(
+            nnx.Linear(cfg.state_dim, cfg.state_hidden_dim, rngs=rngs, dtype=cfg.dtype),
+            cfg.activation_fn,
+            nnx.Linear(
+                cfg.state_hidden_dim, cfg.state_embed_dim, rngs=rngs, dtype=cfg.dtype
+            ),
+            cfg.activation_fn,
+        )
+
+    def __call__(self, state: Float[Array, "... D"]) -> Float[Array, "... E"]:
+        state = state.astype(jnp.float32)
+        return self.layers(symlog(state) if self.cfg.symlog_states else state)
+
+
+class StateDecoder(nnx.Module):
+    """Reconstruct state values (in symlog space when configured)."""
+
+    def __init__(self, cfg: DreamerConfig, *, rngs: nnx.Rngs) -> None:
+        assert cfg.state_dim is not None
+        self.layers = nnx.Sequential(
+            nnx.Linear(
+                cfg.wm_hidden_dim + cfg.latent_dim,
+                cfg.state_hidden_dim,
+                rngs=rngs,
+                dtype=cfg.dtype,
+            ),
+            cfg.activation_fn,
+            nnx.Linear(
+                cfg.state_hidden_dim, cfg.state_dim, rngs=rngs, dtype=jnp.float32
+            ),
+        )
+
+    def __call__(self, features: Float[Array, "... H+Z"]) -> Float[Array, "... D"]:
+        return self.layers(features)
+
+
 class Encoder(nnx.Module):
     """Embeds image inputs into a latent vector for use by the Dreamer RSSM."""
 
-    def __init__(self, cfg: DreamerConfig, *, rngs: nnx.Rngs):
+    def __init__(self, cfg: DreamerConfig, *, rngs: nnx.Rngs) -> None:
         # The original implementation has branches for both images (CNNs) and proprioception (MLPs). Since we're only
         # solving car racing I've simplified it to just the image path.
         # fmt: off
@@ -205,7 +261,7 @@ class Decoder(nnx.Module):
         cfg: DreamerConfig,
         *,
         rngs: nnx.Rngs,
-    ):
+    ) -> None:
         in_feat = cfg.wm_hidden_dim + cfg.latent_dim
         # ruff: ignore[unnecessary-collection-call]
         conv_params: dict[str, Any] = dict(
