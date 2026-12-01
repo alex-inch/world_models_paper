@@ -3,7 +3,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 from flax import nnx
-from gymnasium.vector import VectorEnv
+from gymnasium.vector import AutoresetMode, VectorEnv
 from jaxtyping import Array, Bool, Float, Int
 from loguru import logger
 
@@ -313,9 +313,20 @@ def collect_new_rollouts(
             rollout_latent[:, t] = carry[1]
 
             # Add the episode end to train the continue predictor
-            rollout_conts[:, t] = ~(terminated | truncated)
+            done = terminated | truncated
+            rollout_conts[:, t] = ~done
             prev_action = jnp.asarray(acts, dtype=dtype)
-            is_first = jnp.zeros(num_envs, dtype=jnp.bool_)
+
+            if (
+                done.any()
+                and t < max_timesteps
+                and getattr(envs, "autoreset_mode", None) == AutoresetMode.DISABLED
+            ):
+                obs, _ = envs.reset(options={"reset_mask": done})
+                image = normalise_obs(crop_obs(obs)) - 0.5
+                is_first = jnp.asarray(done, dtype=jnp.bool_)
+            else:
+                is_first = jnp.zeros(num_envs, dtype=jnp.bool_)
 
         buffer = add_episodes(
             buffer,

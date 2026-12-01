@@ -91,18 +91,12 @@ def make_env(args: TrainArgs, *, prepare_observations: bool = True) -> gym.Env:
 def make_envs(
     args: TrainArgs, *, evaluation: bool = False
 ) -> gym.vector.AsyncVectorEnv:
-    # Image evaluation uses collect_new_rollouts, which expects raw uint8 frames
-    # and NEXT_STEP autoreset. Everything else resets manually so terminal
-    # observations stay intact.
-    is_image_eval = evaluation and args.cfg.observation_type == "image"
+    # Image evaluation uses collect_new_rollouts, which crops raw uint8 frames itself.
     factory = partial(make_env, args, prepare_observations=not evaluation)
-    autoreset = (
-        gym.vector.AutoresetMode.NEXT_STEP
-        if is_image_eval
-        else gym.vector.AutoresetMode.DISABLED
-    )
     return gym.vector.AsyncVectorEnv(
-        [factory] * args.num_envs, context="spawn", autoreset_mode=autoreset
+        [factory] * args.num_envs,
+        context="spawn",
+        autoreset_mode=gym.vector.AutoresetMode.DISABLED,
     )
 
 
