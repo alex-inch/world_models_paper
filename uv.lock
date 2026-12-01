@@ -607,7 +607,7 @@ wheels = [
 [[package]]
 name = "dreamer"
 version = "0.1.0"
-source = { git = "https://github.com/alex-inch/dreamer.git#14c49bc49fe63c7a8ca96cea4c0e0e43aa791f5c" }
+source = { git = "https://github.com/alex-inch/dreamer.git#d770cc1fa0d1e09b47aca311e40ca7b20591a44e" }
 dependencies = [
     { name = "chex" },
     { name = "distrax" },
