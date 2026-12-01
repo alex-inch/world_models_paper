@@ -23,4 +23,8 @@ srun .venv/bin/python -u scripts/train_dreamer.py \
   --seq-length 64 \
   --batch-size 32 \
   --outer-train-steps 200 \
-  --cfg.dtype bfloat16
+  --cfg.dtype bfloat16 \
+  --critic-lr 0.00001 \
+  --actor-lr 0.00001 \
+  --buffer-size 100 \
+  --seed 75

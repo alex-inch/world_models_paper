@@ -1,0 +1,777 @@
+2026-11-01 20:23:11.516 | INFO     | __main__:main:388 - Using JAX devices: [CudaDevice(id=0)]
+wandb: [wandb.login()] Loaded credentials for https://api.forge.coreweave.com from /home/pemb7576/.netrc.
+wandb: Currently logged in as: alex-inch (alex-inch-ori) to https://api.forge.coreweave.com. Use `wandb login --relogin` to force relogin
+wandb: setting up run 148j06sd
+wandb: Tracking run with wandb version 0.31.0
+wandb: Run data is saved locally in /data/engs-a2i/pemb7576/world_models_paper/wandb/run-20261101_202321-148j06sd
+wandb: Run `wandb offline` to turn off syncing.
+wandb: Syncing run arc-9223930-long
+wandb: ⭐️ View project at https://forge.coreweave.com/wandb/alex-inch-ori/dreamer-reimplementation
+wandb: 🚀 View run at https://forge.coreweave.com/wandb/alex-inch-ori/dreamer-reimplementation/runs/148j06sd
+2026-11-01 20:23:23.006 | INFO     | __main__:main:396 - Beginning training run with args:
+{'name': 'arc-9223930-long',
+ 'cfg': {'num_latent_classes': 32,
+         'num_latent_dists': 32,
+         'action_dim': 3,
+         'wm_hidden_dim': 1024,
+         'img_height': 64,
+         'img_width': 64,
+         'img_channels': 3,
+         'activation': 'elu',
+         'kl_alpha': 0.8,
+         'kl_beta': 0.1,
+         'td_lambda': 0.95,
+         'agent_hidden_dim': 100,
+         'discount': 0.997,
+         'reward_encoding_bins': 127,
+         'reward_encoding_max_exp': 9,
+         'actor_entropy_weight': 0.0005,
+         'dtype': 'bfloat16'},
+ 'backend': 'cuda',
+ 'seed': 20,
+ 'num_envs': 8,
+ 'env_id': 'CarRacing-v3',
+ 'buffer_size': 100,
+ 'outer_train_steps': 200,
+ 'batch_size': 32,
+ 'seq_length': 64,
+ 'wm_lr': 0.0001,
+ 'actor_lr': 4e-05,
+ 'critic_lr': 4e-05,
+ 'adamw_eps': 1e-05,
+ 'collect_interval': 2000,
+ 'imagination_horizon': 15,
+ 'steps_per_eval': 10,
+ 'steps_per_checkpoint': 5,
+ 'num_eval_episodes': 64,
+ 'checkpoint_dir': 'experiments/dreamer/checkpoints',
+ 'debug': False,
+ 'profile': False}
+2026-11-01 20:23:23.006 | INFO     | __main__:main:404 - Using optimised CarRacing renderer for training and in-run evaluation
+2026-11-01 20:24:22.470 | INFO     | __main__:train:261 - world_model: 15,051,619 trainable parameters
+2026-11-01 20:24:22.471 | INFO     | __main__:train:261 - actor: 215,606 trainable parameters
+2026-11-01 20:24:22.471 | INFO     | __main__:train:261 - critic: 215,101 trainable parameters
+2026-11-01 20:24:27.614 | INFO     | __main__:train:279 - Saving model checkpoints in experiments/dreamer/checkpoints/148j06sd
+2026-11-01 20:24:27.732 | INFO     | __main__:train:291 - Step 1: Commencing data collection
+2026-11-01 20:24:27.732 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 20:26:28.003 | INFO     | __main__:train:312 - Step 1: Commencing model learning
+W1101 20:26:44.388002 2381041 cuda_timer.cc:88] Delay kernel timed out: measured time has sub-optimal accuracy. There may be a missing warmup execution, please investigate in Nsight Systems.
+W1101 20:26:45.304498 2381041 cuda_timer.cc:88] Delay kernel timed out: measured time has sub-optimal accuracy. There may be a missing warmup execution, please investigate in Nsight Systems.
+2026-11-01 20:29:54.740 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-01 20:29:55.401 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-01 20:31:54.074 | INFO     | __main__:eval_step:197 - Eval step completed with mean return -76.17
+2026-11-01 20:32:10.751 | INFO     | __main__:train:291 - Step 2: Commencing data collection
+2026-11-01 20:32:10.751 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 20:32:19.951 | INFO     | __main__:train:312 - Step 2: Commencing model learning
+2026-11-01 20:34:40.679 | INFO     | __main__:train:291 - Step 3: Commencing data collection
+2026-11-01 20:34:40.679 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 20:34:49.808 | INFO     | __main__:train:312 - Step 3: Commencing model learning
+2026-11-01 20:37:10.557 | INFO     | __main__:train:291 - Step 4: Commencing data collection
+2026-11-01 20:37:10.557 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 20:37:19.919 | INFO     | __main__:train:312 - Step 4: Commencing model learning
+2026-11-01 20:39:41.004 | INFO     | __main__:train:291 - Step 5: Commencing data collection
+2026-11-01 20:39:41.004 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 20:39:50.904 | INFO     | __main__:train:312 - Step 5: Commencing model learning
+2026-11-01 20:42:11.839 | INFO     | __main__:train:291 - Step 6: Commencing data collection
+2026-11-01 20:42:11.839 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 20:42:20.982 | INFO     | __main__:train:312 - Step 6: Commencing model learning
+2026-11-01 20:44:43.156 | INFO     | __main__:train:291 - Step 7: Commencing data collection
+2026-11-01 20:44:43.156 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 20:44:52.178 | INFO     | __main__:train:312 - Step 7: Commencing model learning
+2026-11-01 20:47:13.156 | INFO     | __main__:train:291 - Step 8: Commencing data collection
+2026-11-01 20:47:13.156 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 20:47:22.465 | INFO     | __main__:train:312 - Step 8: Commencing model learning
+2026-11-01 20:49:43.609 | INFO     | __main__:train:291 - Step 9: Commencing data collection
+2026-11-01 20:49:43.610 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 20:49:52.734 | INFO     | __main__:train:312 - Step 9: Commencing model learning
+2026-11-01 20:52:13.759 | INFO     | __main__:train:291 - Step 10: Commencing data collection
+2026-11-01 20:52:13.759 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 20:52:22.947 | INFO     | __main__:train:312 - Step 10: Commencing model learning
+2026-11-01 20:54:44.096 | INFO     | __main__:train:291 - Step 11: Commencing data collection
+2026-11-01 20:54:44.096 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 20:54:53.234 | INFO     | __main__:train:312 - Step 11: Commencing model learning
+2026-11-01 20:57:14.491 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-01 20:57:14.502 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-01 20:58:29.637 | INFO     | __main__:eval_step:197 - Eval step completed with mean return -10.38
+2026-11-01 20:58:33.009 | INFO     | __main__:train:291 - Step 12: Commencing data collection
+2026-11-01 20:58:33.009 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 20:58:42.265 | INFO     | __main__:train:312 - Step 12: Commencing model learning
+2026-11-01 21:01:03.367 | INFO     | __main__:train:291 - Step 13: Commencing data collection
+2026-11-01 21:01:03.367 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:01:12.761 | INFO     | __main__:train:312 - Step 13: Commencing model learning
+2026-11-01 21:03:33.788 | INFO     | __main__:train:291 - Step 14: Commencing data collection
+2026-11-01 21:03:33.788 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:03:42.985 | INFO     | __main__:train:312 - Step 14: Commencing model learning
+2026-11-01 21:06:04.286 | INFO     | __main__:train:291 - Step 15: Commencing data collection
+2026-11-01 21:06:04.286 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:06:13.548 | INFO     | __main__:train:312 - Step 15: Commencing model learning
+2026-11-01 21:08:34.973 | INFO     | __main__:train:291 - Step 16: Commencing data collection
+2026-11-01 21:08:34.973 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:08:44.313 | INFO     | __main__:train:312 - Step 16: Commencing model learning
+2026-11-01 21:11:06.047 | INFO     | __main__:train:291 - Step 17: Commencing data collection
+2026-11-01 21:11:06.047 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:11:15.352 | INFO     | __main__:train:312 - Step 17: Commencing model learning
+2026-11-01 21:13:36.348 | INFO     | __main__:train:291 - Step 18: Commencing data collection
+2026-11-01 21:13:36.348 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:13:45.669 | INFO     | __main__:train:312 - Step 18: Commencing model learning
+2026-11-01 21:16:06.892 | INFO     | __main__:train:291 - Step 19: Commencing data collection
+2026-11-01 21:16:06.892 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:16:16.099 | INFO     | __main__:train:312 - Step 19: Commencing model learning
+2026-11-01 21:18:37.425 | INFO     | __main__:train:291 - Step 20: Commencing data collection
+2026-11-01 21:18:37.425 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:18:46.680 | INFO     | __main__:train:312 - Step 20: Commencing model learning
+2026-11-01 21:21:07.782 | INFO     | __main__:train:291 - Step 21: Commencing data collection
+2026-11-01 21:21:07.783 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:21:17.039 | INFO     | __main__:train:312 - Step 21: Commencing model learning
+2026-11-01 21:23:39.144 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-01 21:23:39.154 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-01 21:24:54.399 | INFO     | __main__:eval_step:197 - Eval step completed with mean return 10.00
+2026-11-01 21:24:57.312 | INFO     | __main__:train:291 - Step 22: Commencing data collection
+2026-11-01 21:24:57.312 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:25:06.700 | INFO     | __main__:train:312 - Step 22: Commencing model learning
+2026-11-01 21:27:27.540 | INFO     | __main__:train:291 - Step 23: Commencing data collection
+2026-11-01 21:27:27.541 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:27:37.022 | INFO     | __main__:train:312 - Step 23: Commencing model learning
+2026-11-01 21:29:58.379 | INFO     | __main__:train:291 - Step 24: Commencing data collection
+2026-11-01 21:29:58.379 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:30:07.644 | INFO     | __main__:train:312 - Step 24: Commencing model learning
+2026-11-01 21:32:28.621 | INFO     | __main__:train:291 - Step 25: Commencing data collection
+2026-11-01 21:32:28.621 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:32:37.838 | INFO     | __main__:train:312 - Step 25: Commencing model learning
+2026-11-01 21:34:59.182 | INFO     | __main__:train:291 - Step 26: Commencing data collection
+2026-11-01 21:34:59.182 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:35:08.548 | INFO     | __main__:train:312 - Step 26: Commencing model learning
+2026-11-01 21:37:30.719 | INFO     | __main__:train:291 - Step 27: Commencing data collection
+2026-11-01 21:37:30.720 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:37:40.232 | INFO     | __main__:train:312 - Step 27: Commencing model learning
+2026-11-01 21:40:01.543 | INFO     | __main__:train:291 - Step 28: Commencing data collection
+2026-11-01 21:40:01.543 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:40:10.897 | INFO     | __main__:train:312 - Step 28: Commencing model learning
+2026-11-01 21:42:31.842 | INFO     | __main__:train:291 - Step 29: Commencing data collection
+2026-11-01 21:42:31.842 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:42:41.308 | INFO     | __main__:train:312 - Step 29: Commencing model learning
+2026-11-01 21:45:02.617 | INFO     | __main__:train:291 - Step 30: Commencing data collection
+2026-11-01 21:45:02.617 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:45:11.923 | INFO     | __main__:train:312 - Step 30: Commencing model learning
+2026-11-01 21:47:32.876 | INFO     | __main__:train:291 - Step 31: Commencing data collection
+2026-11-01 21:47:32.876 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:47:42.229 | INFO     | __main__:train:312 - Step 31: Commencing model learning
+2026-11-01 21:50:04.488 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-01 21:50:04.497 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-01 21:51:21.703 | INFO     | __main__:eval_step:197 - Eval step completed with mean return 155.60
+2026-11-01 21:51:24.650 | INFO     | __main__:train:291 - Step 32: Commencing data collection
+2026-11-01 21:51:24.650 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:51:34.210 | INFO     | __main__:train:312 - Step 32: Commencing model learning
+2026-11-01 21:53:55.105 | INFO     | __main__:train:291 - Step 33: Commencing data collection
+2026-11-01 21:53:55.105 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:54:04.427 | INFO     | __main__:train:312 - Step 33: Commencing model learning
+2026-11-01 21:56:25.618 | INFO     | __main__:train:291 - Step 34: Commencing data collection
+2026-11-01 21:56:25.618 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:56:34.829 | INFO     | __main__:train:312 - Step 34: Commencing model learning
+2026-11-01 21:58:55.882 | INFO     | __main__:train:291 - Step 35: Commencing data collection
+2026-11-01 21:58:55.882 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 21:59:05.281 | INFO     | __main__:train:312 - Step 35: Commencing model learning
+2026-11-01 22:01:26.505 | INFO     | __main__:train:291 - Step 36: Commencing data collection
+2026-11-01 22:01:26.505 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:01:36.050 | INFO     | __main__:train:312 - Step 36: Commencing model learning
+2026-11-01 22:03:58.687 | INFO     | __main__:train:291 - Step 37: Commencing data collection
+2026-11-01 22:03:58.688 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:04:07.851 | INFO     | __main__:train:312 - Step 37: Commencing model learning
+2026-11-01 22:06:28.988 | INFO     | __main__:train:291 - Step 38: Commencing data collection
+2026-11-01 22:06:28.989 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:06:38.287 | INFO     | __main__:train:312 - Step 38: Commencing model learning
+2026-11-01 22:08:59.313 | INFO     | __main__:train:291 - Step 39: Commencing data collection
+2026-11-01 22:08:59.314 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:09:08.667 | INFO     | __main__:train:312 - Step 39: Commencing model learning
+2026-11-01 22:11:29.841 | INFO     | __main__:train:291 - Step 40: Commencing data collection
+2026-11-01 22:11:29.841 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:11:39.060 | INFO     | __main__:train:312 - Step 40: Commencing model learning
+2026-11-01 22:14:00.290 | INFO     | __main__:train:291 - Step 41: Commencing data collection
+2026-11-01 22:14:00.290 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:14:09.545 | INFO     | __main__:train:312 - Step 41: Commencing model learning
+2026-11-01 22:16:31.280 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-01 22:16:31.289 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-01 22:17:47.109 | INFO     | __main__:eval_step:197 - Eval step completed with mean return 247.21
+2026-11-01 22:17:50.019 | INFO     | __main__:train:291 - Step 42: Commencing data collection
+2026-11-01 22:17:50.019 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:17:59.336 | INFO     | __main__:train:312 - Step 42: Commencing model learning
+2026-11-01 22:20:20.486 | INFO     | __main__:train:291 - Step 43: Commencing data collection
+2026-11-01 22:20:20.486 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:20:29.755 | INFO     | __main__:train:312 - Step 43: Commencing model learning
+2026-11-01 22:22:50.767 | INFO     | __main__:train:291 - Step 44: Commencing data collection
+2026-11-01 22:22:50.767 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:22:59.948 | INFO     | __main__:train:312 - Step 44: Commencing model learning
+2026-11-01 22:25:20.946 | INFO     | __main__:train:291 - Step 45: Commencing data collection
+2026-11-01 22:25:20.946 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:25:30.118 | INFO     | __main__:train:312 - Step 45: Commencing model learning
+2026-11-01 22:27:51.263 | INFO     | __main__:train:291 - Step 46: Commencing data collection
+2026-11-01 22:27:51.263 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:28:00.449 | INFO     | __main__:train:312 - Step 46: Commencing model learning
+2026-11-01 22:30:25.475 | INFO     | __main__:train:291 - Step 47: Commencing data collection
+2026-11-01 22:30:25.475 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:30:34.833 | INFO     | __main__:train:312 - Step 47: Commencing model learning
+2026-11-01 22:32:55.864 | INFO     | __main__:train:291 - Step 48: Commencing data collection
+2026-11-01 22:32:55.864 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:33:05.233 | INFO     | __main__:train:312 - Step 48: Commencing model learning
+2026-11-01 22:35:26.285 | INFO     | __main__:train:291 - Step 49: Commencing data collection
+2026-11-01 22:35:26.285 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:35:35.616 | INFO     | __main__:train:312 - Step 49: Commencing model learning
+2026-11-01 22:37:56.745 | INFO     | __main__:train:291 - Step 50: Commencing data collection
+2026-11-01 22:37:56.745 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:38:06.052 | INFO     | __main__:train:312 - Step 50: Commencing model learning
+2026-11-01 22:40:27.238 | INFO     | __main__:train:291 - Step 51: Commencing data collection
+2026-11-01 22:40:27.238 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:40:36.526 | INFO     | __main__:train:312 - Step 51: Commencing model learning
+2026-11-01 22:42:59.737 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-01 22:42:59.747 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-01 22:44:15.704 | INFO     | __main__:eval_step:197 - Eval step completed with mean return 512.99
+2026-11-01 22:44:21.091 | INFO     | __main__:train:291 - Step 52: Commencing data collection
+2026-11-01 22:44:21.092 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:44:30.580 | INFO     | __main__:train:312 - Step 52: Commencing model learning
+2026-11-01 22:46:51.751 | INFO     | __main__:train:291 - Step 53: Commencing data collection
+2026-11-01 22:46:51.751 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:47:01.038 | INFO     | __main__:train:312 - Step 53: Commencing model learning
+2026-11-01 22:49:21.902 | INFO     | __main__:train:291 - Step 54: Commencing data collection
+2026-11-01 22:49:21.902 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:49:31.028 | INFO     | __main__:train:312 - Step 54: Commencing model learning
+2026-11-01 22:51:51.845 | INFO     | __main__:train:291 - Step 55: Commencing data collection
+2026-11-01 22:51:51.846 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:52:01.033 | INFO     | __main__:train:312 - Step 55: Commencing model learning
+2026-11-01 22:54:21.980 | INFO     | __main__:train:291 - Step 56: Commencing data collection
+2026-11-01 22:54:21.980 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:54:31.148 | INFO     | __main__:train:312 - Step 56: Commencing model learning
+2026-11-01 22:56:52.830 | INFO     | __main__:train:291 - Step 57: Commencing data collection
+2026-11-01 22:56:52.830 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:57:02.080 | INFO     | __main__:train:312 - Step 57: Commencing model learning
+2026-11-01 22:59:23.033 | INFO     | __main__:train:291 - Step 58: Commencing data collection
+2026-11-01 22:59:23.033 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 22:59:32.264 | INFO     | __main__:train:312 - Step 58: Commencing model learning
+2026-11-01 23:01:53.118 | INFO     | __main__:train:291 - Step 59: Commencing data collection
+2026-11-01 23:01:53.118 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:02:02.448 | INFO     | __main__:train:312 - Step 59: Commencing model learning
+2026-11-01 23:04:23.479 | INFO     | __main__:train:291 - Step 60: Commencing data collection
+2026-11-01 23:04:23.479 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:04:32.693 | INFO     | __main__:train:312 - Step 60: Commencing model learning
+2026-11-01 23:06:53.872 | INFO     | __main__:train:291 - Step 61: Commencing data collection
+2026-11-01 23:06:53.872 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:07:03.182 | INFO     | __main__:train:312 - Step 61: Commencing model learning
+2026-11-01 23:09:24.455 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-01 23:09:24.463 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-01 23:10:39.802 | INFO     | __main__:eval_step:197 - Eval step completed with mean return 567.23
+2026-11-01 23:10:44.144 | INFO     | __main__:train:291 - Step 62: Commencing data collection
+2026-11-01 23:10:44.144 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:10:53.407 | INFO     | __main__:train:312 - Step 62: Commencing model learning
+2026-11-01 23:13:14.491 | INFO     | __main__:train:291 - Step 63: Commencing data collection
+2026-11-01 23:13:14.492 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:13:23.801 | INFO     | __main__:train:312 - Step 63: Commencing model learning
+2026-11-01 23:15:44.749 | INFO     | __main__:train:291 - Step 64: Commencing data collection
+2026-11-01 23:15:44.749 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:15:54.086 | INFO     | __main__:train:312 - Step 64: Commencing model learning
+2026-11-01 23:18:14.924 | INFO     | __main__:train:291 - Step 65: Commencing data collection
+2026-11-01 23:18:14.924 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:18:24.172 | INFO     | __main__:train:312 - Step 65: Commencing model learning
+2026-11-01 23:20:45.180 | INFO     | __main__:train:291 - Step 66: Commencing data collection
+2026-11-01 23:20:45.180 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:20:54.439 | INFO     | __main__:train:312 - Step 66: Commencing model learning
+2026-11-01 23:23:18.429 | INFO     | __main__:train:291 - Step 67: Commencing data collection
+2026-11-01 23:23:18.430 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:23:27.742 | INFO     | __main__:train:312 - Step 67: Commencing model learning
+2026-11-01 23:25:48.744 | INFO     | __main__:train:291 - Step 68: Commencing data collection
+2026-11-01 23:25:48.744 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:25:58.094 | INFO     | __main__:train:312 - Step 68: Commencing model learning
+2026-11-01 23:28:19.283 | INFO     | __main__:train:291 - Step 69: Commencing data collection
+2026-11-01 23:28:19.283 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:28:28.512 | INFO     | __main__:train:312 - Step 69: Commencing model learning
+2026-11-01 23:30:49.539 | INFO     | __main__:train:291 - Step 70: Commencing data collection
+2026-11-01 23:30:49.539 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:30:58.857 | INFO     | __main__:train:312 - Step 70: Commencing model learning
+2026-11-01 23:33:20.122 | INFO     | __main__:train:291 - Step 71: Commencing data collection
+2026-11-01 23:33:20.122 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:33:29.417 | INFO     | __main__:train:312 - Step 71: Commencing model learning
+2026-11-01 23:35:51.693 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-01 23:35:51.701 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-01 23:37:06.726 | INFO     | __main__:eval_step:197 - Eval step completed with mean return 145.82
+2026-11-01 23:37:09.006 | INFO     | __main__:train:291 - Step 72: Commencing data collection
+2026-11-01 23:37:09.006 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:37:18.286 | INFO     | __main__:train:312 - Step 72: Commencing model learning
+2026-11-01 23:39:39.155 | INFO     | __main__:train:291 - Step 73: Commencing data collection
+2026-11-01 23:39:39.155 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:39:48.444 | INFO     | __main__:train:312 - Step 73: Commencing model learning
+2026-11-01 23:42:09.115 | INFO     | __main__:train:291 - Step 74: Commencing data collection
+2026-11-01 23:42:09.115 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:42:18.217 | INFO     | __main__:train:312 - Step 74: Commencing model learning
+2026-11-01 23:44:39.004 | INFO     | __main__:train:291 - Step 75: Commencing data collection
+2026-11-01 23:44:39.004 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:44:48.200 | INFO     | __main__:train:312 - Step 75: Commencing model learning
+2026-11-01 23:47:08.898 | INFO     | __main__:train:291 - Step 76: Commencing data collection
+2026-11-01 23:47:08.898 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:47:18.246 | INFO     | __main__:train:312 - Step 76: Commencing model learning
+2026-11-01 23:49:39.759 | INFO     | __main__:train:291 - Step 77: Commencing data collection
+2026-11-01 23:49:39.759 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:49:49.013 | INFO     | __main__:train:312 - Step 77: Commencing model learning
+2026-11-01 23:52:09.601 | INFO     | __main__:train:291 - Step 78: Commencing data collection
+2026-11-01 23:52:09.601 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:52:19.040 | INFO     | __main__:train:312 - Step 78: Commencing model learning
+2026-11-01 23:54:39.954 | INFO     | __main__:train:291 - Step 79: Commencing data collection
+2026-11-01 23:54:39.954 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:54:49.502 | INFO     | __main__:train:312 - Step 79: Commencing model learning
+2026-11-01 23:57:10.223 | INFO     | __main__:train:291 - Step 80: Commencing data collection
+2026-11-01 23:57:10.223 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:57:19.548 | INFO     | __main__:train:312 - Step 80: Commencing model learning
+2026-11-01 23:59:40.457 | INFO     | __main__:train:291 - Step 81: Commencing data collection
+2026-11-01 23:59:40.457 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-01 23:59:49.761 | INFO     | __main__:train:312 - Step 81: Commencing model learning
+2026-11-02 00:02:11.748 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-02 00:02:11.757 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-02 00:03:27.176 | INFO     | __main__:eval_step:197 - Eval step completed with mean return 864.07
+2026-11-02 00:03:30.835 | INFO     | __main__:train:291 - Step 82: Commencing data collection
+2026-11-02 00:03:30.835 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:03:40.247 | INFO     | __main__:train:312 - Step 82: Commencing model learning
+2026-11-02 00:06:01.229 | INFO     | __main__:train:291 - Step 83: Commencing data collection
+2026-11-02 00:06:01.229 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:06:10.431 | INFO     | __main__:train:312 - Step 83: Commencing model learning
+2026-11-02 00:08:31.152 | INFO     | __main__:train:291 - Step 84: Commencing data collection
+2026-11-02 00:08:31.153 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:08:40.436 | INFO     | __main__:train:312 - Step 84: Commencing model learning
+2026-11-02 00:11:01.666 | INFO     | __main__:train:291 - Step 85: Commencing data collection
+2026-11-02 00:11:01.666 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:11:10.847 | INFO     | __main__:train:312 - Step 85: Commencing model learning
+2026-11-02 00:13:31.511 | INFO     | __main__:train:291 - Step 86: Commencing data collection
+2026-11-02 00:13:31.512 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:13:40.563 | INFO     | __main__:train:312 - Step 86: Commencing model learning
+2026-11-02 00:16:01.923 | INFO     | __main__:train:291 - Step 87: Commencing data collection
+2026-11-02 00:16:01.923 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:16:11.169 | INFO     | __main__:train:312 - Step 87: Commencing model learning
+2026-11-02 00:18:31.852 | INFO     | __main__:train:291 - Step 88: Commencing data collection
+2026-11-02 00:18:31.852 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:18:40.943 | INFO     | __main__:train:312 - Step 88: Commencing model learning
+2026-11-02 00:21:02.212 | INFO     | __main__:train:291 - Step 89: Commencing data collection
+2026-11-02 00:21:02.213 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:21:11.367 | INFO     | __main__:train:312 - Step 89: Commencing model learning
+2026-11-02 00:23:32.039 | INFO     | __main__:train:291 - Step 90: Commencing data collection
+2026-11-02 00:23:32.039 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:23:41.244 | INFO     | __main__:train:312 - Step 90: Commencing model learning
+2026-11-02 00:26:02.220 | INFO     | __main__:train:291 - Step 91: Commencing data collection
+2026-11-02 00:26:02.220 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:26:11.285 | INFO     | __main__:train:312 - Step 91: Commencing model learning
+2026-11-02 00:28:32.874 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-02 00:28:32.883 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-02 00:29:48.618 | INFO     | __main__:eval_step:197 - Eval step completed with mean return 804.47
+2026-11-02 00:29:53.384 | INFO     | __main__:train:291 - Step 92: Commencing data collection
+2026-11-02 00:29:53.384 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:30:02.704 | INFO     | __main__:train:312 - Step 92: Commencing model learning
+2026-11-02 00:32:23.676 | INFO     | __main__:train:291 - Step 93: Commencing data collection
+2026-11-02 00:32:23.676 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:32:32.935 | INFO     | __main__:train:312 - Step 93: Commencing model learning
+2026-11-02 00:34:53.694 | INFO     | __main__:train:291 - Step 94: Commencing data collection
+2026-11-02 00:34:53.694 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:35:02.909 | INFO     | __main__:train:312 - Step 94: Commencing model learning
+2026-11-02 00:37:24.290 | INFO     | __main__:train:291 - Step 95: Commencing data collection
+2026-11-02 00:37:24.290 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:37:33.500 | INFO     | __main__:train:312 - Step 95: Commencing model learning
+2026-11-02 00:39:54.261 | INFO     | __main__:train:291 - Step 96: Commencing data collection
+2026-11-02 00:39:54.261 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:40:03.512 | INFO     | __main__:train:312 - Step 96: Commencing model learning
+2026-11-02 00:42:25.412 | INFO     | __main__:train:291 - Step 97: Commencing data collection
+2026-11-02 00:42:25.413 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:42:34.701 | INFO     | __main__:train:312 - Step 97: Commencing model learning
+2026-11-02 00:44:55.510 | INFO     | __main__:train:291 - Step 98: Commencing data collection
+2026-11-02 00:44:55.511 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:45:04.798 | INFO     | __main__:train:312 - Step 98: Commencing model learning
+2026-11-02 00:47:25.858 | INFO     | __main__:train:291 - Step 99: Commencing data collection
+2026-11-02 00:47:25.858 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:47:35.218 | INFO     | __main__:train:312 - Step 99: Commencing model learning
+2026-11-02 00:49:55.923 | INFO     | __main__:train:291 - Step 100: Commencing data collection
+2026-11-02 00:49:55.923 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:50:05.212 | INFO     | __main__:train:312 - Step 100: Commencing model learning
+2026-11-02 00:52:26.360 | INFO     | __main__:train:291 - Step 101: Commencing data collection
+2026-11-02 00:52:26.361 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:52:35.583 | INFO     | __main__:train:312 - Step 101: Commencing model learning
+2026-11-02 00:54:57.277 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-02 00:54:57.286 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-02 00:56:12.646 | INFO     | __main__:eval_step:197 - Eval step completed with mean return 803.01
+2026-11-02 00:56:15.299 | INFO     | __main__:train:291 - Step 102: Commencing data collection
+2026-11-02 00:56:15.299 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:56:24.642 | INFO     | __main__:train:312 - Step 102: Commencing model learning
+2026-11-02 00:58:45.796 | INFO     | __main__:train:291 - Step 103: Commencing data collection
+2026-11-02 00:58:45.796 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 00:58:55.316 | INFO     | __main__:train:312 - Step 103: Commencing model learning
+2026-11-02 01:01:16.334 | INFO     | __main__:train:291 - Step 104: Commencing data collection
+2026-11-02 01:01:16.334 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:01:25.560 | INFO     | __main__:train:312 - Step 104: Commencing model learning
+2026-11-02 01:03:46.414 | INFO     | __main__:train:291 - Step 105: Commencing data collection
+2026-11-02 01:03:46.415 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:03:55.835 | INFO     | __main__:train:312 - Step 105: Commencing model learning
+2026-11-02 01:06:16.842 | INFO     | __main__:train:291 - Step 106: Commencing data collection
+2026-11-02 01:06:16.842 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:06:26.133 | INFO     | __main__:train:312 - Step 106: Commencing model learning
+2026-11-02 01:08:48.343 | INFO     | __main__:train:291 - Step 107: Commencing data collection
+2026-11-02 01:08:48.343 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:08:57.595 | INFO     | __main__:train:312 - Step 107: Commencing model learning
+2026-11-02 01:11:18.469 | INFO     | __main__:train:291 - Step 108: Commencing data collection
+2026-11-02 01:11:18.470 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:11:27.840 | INFO     | __main__:train:312 - Step 108: Commencing model learning
+2026-11-02 01:13:48.669 | INFO     | __main__:train:291 - Step 109: Commencing data collection
+2026-11-02 01:13:48.669 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:13:58.088 | INFO     | __main__:train:312 - Step 109: Commencing model learning
+2026-11-02 01:16:19.118 | INFO     | __main__:train:291 - Step 110: Commencing data collection
+2026-11-02 01:16:19.118 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:16:28.401 | INFO     | __main__:train:312 - Step 110: Commencing model learning
+2026-11-02 01:18:49.592 | INFO     | __main__:train:291 - Step 111: Commencing data collection
+2026-11-02 01:18:49.592 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:18:58.860 | INFO     | __main__:train:312 - Step 111: Commencing model learning
+2026-11-02 01:21:20.036 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-02 01:21:20.044 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-02 01:22:35.680 | INFO     | __main__:eval_step:197 - Eval step completed with mean return 874.83
+2026-11-02 01:22:38.917 | INFO     | __main__:train:291 - Step 112: Commencing data collection
+2026-11-02 01:22:38.917 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:22:48.122 | INFO     | __main__:train:312 - Step 112: Commencing model learning
+2026-11-02 01:25:09.302 | INFO     | __main__:train:291 - Step 113: Commencing data collection
+2026-11-02 01:25:09.302 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:25:18.578 | INFO     | __main__:train:312 - Step 113: Commencing model learning
+2026-11-02 01:27:39.560 | INFO     | __main__:train:291 - Step 114: Commencing data collection
+2026-11-02 01:27:39.560 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:27:48.882 | INFO     | __main__:train:312 - Step 114: Commencing model learning
+2026-11-02 01:30:09.840 | INFO     | __main__:train:291 - Step 115: Commencing data collection
+2026-11-02 01:30:09.841 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:30:19.195 | INFO     | __main__:train:312 - Step 115: Commencing model learning
+2026-11-02 01:32:40.219 | INFO     | __main__:train:291 - Step 116: Commencing data collection
+2026-11-02 01:32:40.228 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:32:49.525 | INFO     | __main__:train:312 - Step 116: Commencing model learning
+2026-11-02 01:35:11.074 | INFO     | __main__:train:291 - Step 117: Commencing data collection
+2026-11-02 01:35:11.074 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:35:20.399 | INFO     | __main__:train:312 - Step 117: Commencing model learning
+2026-11-02 01:37:41.528 | INFO     | __main__:train:291 - Step 118: Commencing data collection
+2026-11-02 01:37:41.528 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:37:50.815 | INFO     | __main__:train:312 - Step 118: Commencing model learning
+2026-11-02 01:40:12.024 | INFO     | __main__:train:291 - Step 119: Commencing data collection
+2026-11-02 01:40:12.024 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:40:21.271 | INFO     | __main__:train:312 - Step 119: Commencing model learning
+2026-11-02 01:42:42.337 | INFO     | __main__:train:291 - Step 120: Commencing data collection
+2026-11-02 01:42:42.337 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:42:51.585 | INFO     | __main__:train:312 - Step 120: Commencing model learning
+2026-11-02 01:45:12.518 | INFO     | __main__:train:291 - Step 121: Commencing data collection
+2026-11-02 01:45:12.518 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:45:21.881 | INFO     | __main__:train:312 - Step 121: Commencing model learning
+2026-11-02 01:47:43.468 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-02 01:47:43.476 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-02 01:48:58.860 | INFO     | __main__:eval_step:197 - Eval step completed with mean return 884.00
+2026-11-02 01:49:00.529 | INFO     | __main__:train:291 - Step 122: Commencing data collection
+2026-11-02 01:49:00.529 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:49:09.897 | INFO     | __main__:train:312 - Step 122: Commencing model learning
+2026-11-02 01:51:30.748 | INFO     | __main__:train:291 - Step 123: Commencing data collection
+2026-11-02 01:51:30.748 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:51:39.940 | INFO     | __main__:train:312 - Step 123: Commencing model learning
+2026-11-02 01:54:00.774 | INFO     | __main__:train:291 - Step 124: Commencing data collection
+2026-11-02 01:54:00.774 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:54:10.138 | INFO     | __main__:train:312 - Step 124: Commencing model learning
+2026-11-02 01:56:31.434 | INFO     | __main__:train:291 - Step 125: Commencing data collection
+2026-11-02 01:56:31.435 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:56:40.647 | INFO     | __main__:train:312 - Step 125: Commencing model learning
+2026-11-02 01:59:01.433 | INFO     | __main__:train:291 - Step 126: Commencing data collection
+2026-11-02 01:59:01.434 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 01:59:10.652 | INFO     | __main__:train:312 - Step 126: Commencing model learning
+2026-11-02 02:01:32.704 | INFO     | __main__:train:291 - Step 127: Commencing data collection
+2026-11-02 02:01:32.704 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:01:41.869 | INFO     | __main__:train:312 - Step 127: Commencing model learning
+2026-11-02 02:04:02.743 | INFO     | __main__:train:291 - Step 128: Commencing data collection
+2026-11-02 02:04:02.744 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:04:11.899 | INFO     | __main__:train:312 - Step 128: Commencing model learning
+2026-11-02 02:06:32.977 | INFO     | __main__:train:291 - Step 129: Commencing data collection
+2026-11-02 02:06:32.977 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:06:42.263 | INFO     | __main__:train:312 - Step 129: Commencing model learning
+2026-11-02 02:09:03.110 | INFO     | __main__:train:291 - Step 130: Commencing data collection
+2026-11-02 02:09:03.110 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:09:12.358 | INFO     | __main__:train:312 - Step 130: Commencing model learning
+2026-11-02 02:11:33.453 | INFO     | __main__:train:291 - Step 131: Commencing data collection
+2026-11-02 02:11:33.453 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:11:42.764 | INFO     | __main__:train:312 - Step 131: Commencing model learning
+2026-11-02 02:14:04.245 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-02 02:14:04.254 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-02 02:15:19.426 | INFO     | __main__:eval_step:197 - Eval step completed with mean return 824.74
+2026-11-02 02:15:21.689 | INFO     | __main__:train:291 - Step 132: Commencing data collection
+2026-11-02 02:15:21.689 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:15:30.889 | INFO     | __main__:train:312 - Step 132: Commencing model learning
+2026-11-02 02:17:51.799 | INFO     | __main__:train:291 - Step 133: Commencing data collection
+2026-11-02 02:17:51.799 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:18:01.359 | INFO     | __main__:train:312 - Step 133: Commencing model learning
+2026-11-02 02:20:22.152 | INFO     | __main__:train:291 - Step 134: Commencing data collection
+2026-11-02 02:20:22.152 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:20:31.437 | INFO     | __main__:train:312 - Step 134: Commencing model learning
+2026-11-02 02:22:52.451 | INFO     | __main__:train:291 - Step 135: Commencing data collection
+2026-11-02 02:22:52.451 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:23:01.589 | INFO     | __main__:train:312 - Step 135: Commencing model learning
+2026-11-02 02:25:22.321 | INFO     | __main__:train:291 - Step 136: Commencing data collection
+2026-11-02 02:25:22.322 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:25:31.634 | INFO     | __main__:train:312 - Step 136: Commencing model learning
+2026-11-02 02:27:53.848 | INFO     | __main__:train:291 - Step 137: Commencing data collection
+2026-11-02 02:27:53.848 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:28:02.959 | INFO     | __main__:train:312 - Step 137: Commencing model learning
+2026-11-02 02:30:23.677 | INFO     | __main__:train:291 - Step 138: Commencing data collection
+2026-11-02 02:30:23.677 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:30:32.927 | INFO     | __main__:train:312 - Step 138: Commencing model learning
+2026-11-02 02:32:53.885 | INFO     | __main__:train:291 - Step 139: Commencing data collection
+2026-11-02 02:32:53.886 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:33:03.094 | INFO     | __main__:train:312 - Step 139: Commencing model learning
+2026-11-02 02:35:23.800 | INFO     | __main__:train:291 - Step 140: Commencing data collection
+2026-11-02 02:35:23.800 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:35:33.077 | INFO     | __main__:train:312 - Step 140: Commencing model learning
+2026-11-02 02:37:54.010 | INFO     | __main__:train:291 - Step 141: Commencing data collection
+2026-11-02 02:37:54.010 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:38:03.211 | INFO     | __main__:train:312 - Step 141: Commencing model learning
+2026-11-02 02:40:24.836 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-02 02:40:24.845 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-02 02:41:39.804 | INFO     | __main__:eval_step:197 - Eval step completed with mean return 757.55
+2026-11-02 02:41:42.804 | INFO     | __main__:train:291 - Step 142: Commencing data collection
+2026-11-02 02:41:42.804 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:41:52.048 | INFO     | __main__:train:312 - Step 142: Commencing model learning
+2026-11-02 02:44:13.219 | INFO     | __main__:train:291 - Step 143: Commencing data collection
+2026-11-02 02:44:13.220 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:44:22.421 | INFO     | __main__:train:312 - Step 143: Commencing model learning
+2026-11-02 02:46:43.175 | INFO     | __main__:train:291 - Step 144: Commencing data collection
+2026-11-02 02:46:43.175 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:46:52.383 | INFO     | __main__:train:312 - Step 144: Commencing model learning
+2026-11-02 02:49:13.319 | INFO     | __main__:train:291 - Step 145: Commencing data collection
+2026-11-02 02:49:13.319 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:49:22.379 | INFO     | __main__:train:312 - Step 145: Commencing model learning
+2026-11-02 02:51:43.097 | INFO     | __main__:train:291 - Step 146: Commencing data collection
+2026-11-02 02:51:43.098 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:51:52.352 | INFO     | __main__:train:312 - Step 146: Commencing model learning
+2026-11-02 02:54:15.123 | INFO     | __main__:train:291 - Step 147: Commencing data collection
+2026-11-02 02:54:15.123 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:54:24.321 | INFO     | __main__:train:312 - Step 147: Commencing model learning
+2026-11-02 02:56:45.072 | INFO     | __main__:train:291 - Step 148: Commencing data collection
+2026-11-02 02:56:45.072 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:56:54.405 | INFO     | __main__:train:312 - Step 148: Commencing model learning
+2026-11-02 02:59:15.295 | INFO     | __main__:train:291 - Step 149: Commencing data collection
+2026-11-02 02:59:15.295 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 02:59:24.540 | INFO     | __main__:train:312 - Step 149: Commencing model learning
+2026-11-02 03:01:45.245 | INFO     | __main__:train:291 - Step 150: Commencing data collection
+2026-11-02 03:01:45.245 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:01:54.577 | INFO     | __main__:train:312 - Step 150: Commencing model learning
+2026-11-02 03:04:15.526 | INFO     | __main__:train:291 - Step 151: Commencing data collection
+2026-11-02 03:04:15.526 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:04:24.885 | INFO     | __main__:train:312 - Step 151: Commencing model learning
+2026-11-02 03:06:46.241 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-02 03:06:46.249 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-02 03:08:01.873 | INFO     | __main__:eval_step:197 - Eval step completed with mean return 751.38
+2026-11-02 03:08:05.188 | INFO     | __main__:train:291 - Step 152: Commencing data collection
+2026-11-02 03:08:05.188 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:08:14.615 | INFO     | __main__:train:312 - Step 152: Commencing model learning
+2026-11-02 03:10:35.882 | INFO     | __main__:train:291 - Step 153: Commencing data collection
+2026-11-02 03:10:35.882 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:10:45.288 | INFO     | __main__:train:312 - Step 153: Commencing model learning
+2026-11-02 03:13:06.022 | INFO     | __main__:train:291 - Step 154: Commencing data collection
+2026-11-02 03:13:06.022 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:13:15.398 | INFO     | __main__:train:312 - Step 154: Commencing model learning
+2026-11-02 03:15:36.457 | INFO     | __main__:train:291 - Step 155: Commencing data collection
+2026-11-02 03:15:36.457 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:15:45.719 | INFO     | __main__:train:312 - Step 155: Commencing model learning
+2026-11-02 03:18:06.526 | INFO     | __main__:train:291 - Step 156: Commencing data collection
+2026-11-02 03:18:06.526 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:18:15.886 | INFO     | __main__:train:312 - Step 156: Commencing model learning
+2026-11-02 03:20:37.228 | INFO     | __main__:train:291 - Step 157: Commencing data collection
+2026-11-02 03:20:37.228 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:20:46.506 | INFO     | __main__:train:312 - Step 157: Commencing model learning
+2026-11-02 03:23:07.251 | INFO     | __main__:train:291 - Step 158: Commencing data collection
+2026-11-02 03:23:07.252 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:23:16.644 | INFO     | __main__:train:312 - Step 158: Commencing model learning
+2026-11-02 03:25:37.560 | INFO     | __main__:train:291 - Step 159: Commencing data collection
+2026-11-02 03:25:37.560 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:25:46.859 | INFO     | __main__:train:312 - Step 159: Commencing model learning
+2026-11-02 03:28:07.641 | INFO     | __main__:train:291 - Step 160: Commencing data collection
+2026-11-02 03:28:07.641 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:28:16.999 | INFO     | __main__:train:312 - Step 160: Commencing model learning
+2026-11-02 03:30:37.934 | INFO     | __main__:train:291 - Step 161: Commencing data collection
+2026-11-02 03:30:37.934 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:30:47.094 | INFO     | __main__:train:312 - Step 161: Commencing model learning
+2026-11-02 03:33:08.378 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-02 03:33:08.387 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-02 03:34:23.926 | INFO     | __main__:eval_step:197 - Eval step completed with mean return 421.34
+2026-11-02 03:34:26.591 | INFO     | __main__:train:291 - Step 162: Commencing data collection
+2026-11-02 03:34:26.591 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:34:35.859 | INFO     | __main__:train:312 - Step 162: Commencing model learning
+2026-11-02 03:36:56.714 | INFO     | __main__:train:291 - Step 163: Commencing data collection
+2026-11-02 03:36:56.714 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:37:05.971 | INFO     | __main__:train:312 - Step 163: Commencing model learning
+2026-11-02 03:39:26.810 | INFO     | __main__:train:291 - Step 164: Commencing data collection
+2026-11-02 03:39:26.811 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:39:36.139 | INFO     | __main__:train:312 - Step 164: Commencing model learning
+2026-11-02 03:41:57.102 | INFO     | __main__:train:291 - Step 165: Commencing data collection
+2026-11-02 03:41:57.102 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:42:06.518 | INFO     | __main__:train:312 - Step 165: Commencing model learning
+2026-11-02 03:44:27.317 | INFO     | __main__:train:291 - Step 166: Commencing data collection
+2026-11-02 03:44:27.318 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:44:36.722 | INFO     | __main__:train:312 - Step 166: Commencing model learning
+2026-11-02 03:46:58.316 | INFO     | __main__:train:291 - Step 167: Commencing data collection
+2026-11-02 03:46:58.317 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:47:07.503 | INFO     | __main__:train:312 - Step 167: Commencing model learning
+2026-11-02 03:49:28.257 | INFO     | __main__:train:291 - Step 168: Commencing data collection
+2026-11-02 03:49:28.257 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:49:37.476 | INFO     | __main__:train:312 - Step 168: Commencing model learning
+2026-11-02 03:51:58.483 | INFO     | __main__:train:291 - Step 169: Commencing data collection
+2026-11-02 03:51:58.484 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:52:07.795 | INFO     | __main__:train:312 - Step 169: Commencing model learning
+2026-11-02 03:54:28.624 | INFO     | __main__:train:291 - Step 170: Commencing data collection
+2026-11-02 03:54:28.624 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:54:37.968 | INFO     | __main__:train:312 - Step 170: Commencing model learning
+2026-11-02 03:56:58.903 | INFO     | __main__:train:291 - Step 171: Commencing data collection
+2026-11-02 03:56:58.903 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 03:57:08.223 | INFO     | __main__:train:312 - Step 171: Commencing model learning
+2026-11-02 03:59:30.333 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-02 03:59:30.341 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-02 04:00:45.869 | INFO     | __main__:eval_step:197 - Eval step completed with mean return 654.23
+2026-11-02 04:00:48.550 | INFO     | __main__:train:291 - Step 172: Commencing data collection
+2026-11-02 04:00:48.550 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:00:57.995 | INFO     | __main__:train:312 - Step 172: Commencing model learning
+2026-11-02 04:03:18.870 | INFO     | __main__:train:291 - Step 173: Commencing data collection
+2026-11-02 04:03:18.870 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:03:28.360 | INFO     | __main__:train:312 - Step 173: Commencing model learning
+2026-11-02 04:05:49.205 | INFO     | __main__:train:291 - Step 174: Commencing data collection
+2026-11-02 04:05:49.206 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:05:58.718 | INFO     | __main__:train:312 - Step 174: Commencing model learning
+2026-11-02 04:08:19.683 | INFO     | __main__:train:291 - Step 175: Commencing data collection
+2026-11-02 04:08:19.684 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:08:29.045 | INFO     | __main__:train:312 - Step 175: Commencing model learning
+2026-11-02 04:10:49.872 | INFO     | __main__:train:291 - Step 176: Commencing data collection
+2026-11-02 04:10:49.872 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:10:59.190 | INFO     | __main__:train:312 - Step 176: Commencing model learning
+2026-11-02 04:13:21.745 | INFO     | __main__:train:291 - Step 177: Commencing data collection
+2026-11-02 04:13:21.745 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:13:31.149 | INFO     | __main__:train:312 - Step 177: Commencing model learning
+2026-11-02 04:15:51.957 | INFO     | __main__:train:291 - Step 178: Commencing data collection
+2026-11-02 04:15:51.957 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:16:01.232 | INFO     | __main__:train:312 - Step 178: Commencing model learning
+2026-11-02 04:18:22.125 | INFO     | __main__:train:291 - Step 179: Commencing data collection
+2026-11-02 04:18:22.125 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:18:31.477 | INFO     | __main__:train:312 - Step 179: Commencing model learning
+2026-11-02 04:20:52.347 | INFO     | __main__:train:291 - Step 180: Commencing data collection
+2026-11-02 04:20:52.348 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:21:01.690 | INFO     | __main__:train:312 - Step 180: Commencing model learning
+2026-11-02 04:23:22.639 | INFO     | __main__:train:291 - Step 181: Commencing data collection
+2026-11-02 04:23:22.639 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:23:31.945 | INFO     | __main__:train:312 - Step 181: Commencing model learning
+2026-11-02 04:25:53.507 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-02 04:25:53.515 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-02 04:27:09.280 | INFO     | __main__:eval_step:197 - Eval step completed with mean return 808.59
+2026-11-02 04:27:12.804 | INFO     | __main__:train:291 - Step 182: Commencing data collection
+2026-11-02 04:27:12.804 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:27:22.177 | INFO     | __main__:train:312 - Step 182: Commencing model learning
+2026-11-02 04:29:42.981 | INFO     | __main__:train:291 - Step 183: Commencing data collection
+2026-11-02 04:29:42.981 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:29:52.186 | INFO     | __main__:train:312 - Step 183: Commencing model learning
+2026-11-02 04:32:13.093 | INFO     | __main__:train:291 - Step 184: Commencing data collection
+2026-11-02 04:32:13.093 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:32:22.542 | INFO     | __main__:train:312 - Step 184: Commencing model learning
+2026-11-02 04:34:43.407 | INFO     | __main__:train:291 - Step 185: Commencing data collection
+2026-11-02 04:34:43.407 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:34:52.695 | INFO     | __main__:train:312 - Step 185: Commencing model learning
+2026-11-02 04:37:13.461 | INFO     | __main__:train:291 - Step 186: Commencing data collection
+2026-11-02 04:37:13.461 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:37:22.787 | INFO     | __main__:train:312 - Step 186: Commencing model learning
+2026-11-02 04:39:44.152 | INFO     | __main__:train:291 - Step 187: Commencing data collection
+2026-11-02 04:39:44.152 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:39:53.380 | INFO     | __main__:train:312 - Step 187: Commencing model learning
+2026-11-02 04:42:14.302 | INFO     | __main__:train:291 - Step 188: Commencing data collection
+2026-11-02 04:42:14.302 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:42:23.557 | INFO     | __main__:train:312 - Step 188: Commencing model learning
+2026-11-02 04:44:44.427 | INFO     | __main__:train:291 - Step 189: Commencing data collection
+2026-11-02 04:44:44.428 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:44:53.789 | INFO     | __main__:train:312 - Step 189: Commencing model learning
+2026-11-02 04:47:14.650 | INFO     | __main__:train:291 - Step 190: Commencing data collection
+2026-11-02 04:47:14.650 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:47:24.047 | INFO     | __main__:train:312 - Step 190: Commencing model learning
+2026-11-02 04:49:44.879 | INFO     | __main__:train:291 - Step 191: Commencing data collection
+2026-11-02 04:49:44.880 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:49:54.277 | INFO     | __main__:train:312 - Step 191: Commencing model learning
+2026-11-02 04:52:15.418 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-02 04:52:15.426 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-02 04:53:31.391 | INFO     | __main__:eval_step:197 - Eval step completed with mean return 908.86
+2026-11-02 04:53:34.461 | INFO     | __main__:train:291 - Step 192: Commencing data collection
+2026-11-02 04:53:34.461 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:53:43.901 | INFO     | __main__:train:312 - Step 192: Commencing model learning
+2026-11-02 04:56:04.797 | INFO     | __main__:train:291 - Step 193: Commencing data collection
+2026-11-02 04:56:04.797 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:56:14.071 | INFO     | __main__:train:312 - Step 193: Commencing model learning
+2026-11-02 04:58:35.125 | INFO     | __main__:train:291 - Step 194: Commencing data collection
+2026-11-02 04:58:35.125 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 04:58:44.325 | INFO     | __main__:train:312 - Step 194: Commencing model learning
+2026-11-02 05:01:05.194 | INFO     | __main__:train:291 - Step 195: Commencing data collection
+2026-11-02 05:01:05.194 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 05:01:14.504 | INFO     | __main__:train:312 - Step 195: Commencing model learning
+2026-11-02 05:03:35.862 | INFO     | __main__:train:291 - Step 196: Commencing data collection
+2026-11-02 05:03:35.862 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 05:03:45.310 | INFO     | __main__:train:312 - Step 196: Commencing model learning
+2026-11-02 05:06:06.533 | INFO     | __main__:train:291 - Step 197: Commencing data collection
+2026-11-02 05:06:06.533 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 05:06:15.943 | INFO     | __main__:train:312 - Step 197: Commencing model learning
+2026-11-02 05:08:36.516 | INFO     | __main__:train:291 - Step 198: Commencing data collection
+2026-11-02 05:08:36.516 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 05:08:45.927 | INFO     | __main__:train:312 - Step 198: Commencing model learning
+2026-11-02 05:11:06.810 | INFO     | __main__:train:291 - Step 199: Commencing data collection
+2026-11-02 05:11:06.810 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 05:11:16.322 | INFO     | __main__:train:312 - Step 199: Commencing model learning
+2026-11-02 05:13:37.012 | INFO     | __main__:train:291 - Step 200: Commencing data collection
+2026-11-02 05:13:37.012 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 8 rollouts of 1000 transitions
+2026-11-02 05:13:46.318 | INFO     | __main__:train:312 - Step 200: Commencing model learning
+2026-11-02 05:16:08.059 | INFO     | __main__:eval_step:176 - Beginning eval step
+2026-11-02 05:16:08.068 | INFO     | dreamer.buffer:collect_new_rollouts:254 - Collecting 64 rollouts of 1000 transitions
+wandb: Encoding video...
+2026-11-02 05:17:28.349 | INFO     | __main__:eval_step:197 - Eval step completed with mean return 913.74
+wandb: uploading artifact run-148j06sd-evalimaginationcontinuation_and_weights_table-q34PgA; updating run metadata
+wandb: uploading artifact run-148j06sd-evalimaginationcontinuation_and_weights_table-q34PgA
+wandb: uploading artifact run-148j06sd-evalimaginationcontinuation_and_weights_table-q34PgA; uploading history steps 400220-400220, summary, console lines 726-727
+wandb: uploading config.yaml
+wandb: uploading output.log; uploading wandb-summary.json
+wandb: uploading data
+wandb: 
+wandb: Run history:
+wandb:      ac/actor/entropy_loss █▆▆▇▆▄▁▄▄▄▂▂▅▃▆▄▄▄▄▇▄▇▇▄▃▅▄▅▄▄▅▆▃▄▄▂▃▃▄▃
+wandb:          ac/actor/grad_max ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▂▁▂▁▂▁▂▁▁█▁▁▁▁▁▁▁▁▁▁▁
+wandb:         ac/actor/grad_norm ▁▁▁▁▁▁▁▁▁▁▃▁▂▃▂▂▂▂▁▁▂▁█▁▂▁▁▆▃▁▁▁▁▁▁▁▁▁▁▂
+wandb:              ac/actor/loss ██████▆▇▇▆▆▅▅▄▅▂▂▃▂▃▃▂▂▁▁▃▂▁▂▂▂▂▂▅▆▄▄▂▂▅
+wandb:       ac/actor/reward_loss ██▇▇▆▆▇▆▅▄▃▃▃▃▃▂▂▂▃▂▃▂▁▂▃▁▂▁▂▂▆▆▄▄▃▁▄▅▅▁
+wandb:         ac/critic/grad_max ▁▁▁▁▁▁▁▂▁▁▃▂▂▁▂▁▁▃▂▂▃▄▂▂▄▃▄▅█▃▂▂▂▃▂▅▅▃▃▃
+wandb:        ac/critic/grad_norm ▁▁▁▁▁▁▁▂▁▂▂▃▂▂▃▄▃▂▃█▃▄▃▄▄▃▅▃▃▄▂▄▂▄▃▁▃▂▄▃
+wandb:             ac/critic/loss ▁▁▁▁▁▁▁▁▁▁▂▂▂▃▂▂▃▄▅▄▅▅▆▇▆▅█▇▇▅▇▇▂▂▃▃▂▃▇▄
+wandb:             ac/target_mean ▁▁▁▁▁▁▁▁▁▁▂▂▄▄▄▄▄▄▆▇▆▆▇▆▆█▇██▆▇█▇▇▇▃▄▄▄▄
+wandb: eval/actions/brake_entropy ▁▁▁▅▄▂▄█▁▁▁▁▁▁▁▃▁▁▁▃▁
+wandb:                        +55 ...
+wandb: 
+wandb: Run summary:
+wandb:      ac/actor/entropy_loss 0.00288
+wandb:          ac/actor/grad_max 101.90432
+wandb:         ac/actor/grad_norm 1909.52673
+wandb:              ac/actor/loss -343.49863
+wandb:       ac/actor/reward_loss -343.5015
+wandb:         ac/critic/grad_max 42.67554
+wandb:        ac/critic/grad_norm 930.95404
+wandb:             ac/critic/loss 108.8466
+wandb:             ac/target_mean 350.79495
+wandb: eval/actions/brake_entropy -2.26179
+wandb:                        +55 ...
+wandb: 
+wandb: 🚀 View run arc-9223930-long at: https://forge.coreweave.com/wandb/alex-inch-ori/dreamer-reimplementation/runs/148j06sd
+wandb: ⭐️ View project at: https://forge.coreweave.com/wandb/alex-inch-ori/dreamer-reimplementation
+wandb: Synced 5 W&B file(s), 168 media file(s), 252 artifact file(s) and 0 other file(s)
+wandb: Find logs at: ./wandb/run-20261101_202321-148j06sd/logs
