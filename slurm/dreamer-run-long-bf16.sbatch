@@ -15,12 +15,13 @@ cd "$DATA/world_models_paper"
 srun .venv/bin/python -u scripts/train_dreamer.py \
   --name "arc-${SLURM_JOB_ID}-long" \
   --backend cuda \
-  --train-every 1 \
-  --updates-per-train 2 \
+  --train-every 8 \
+  --updates-per-train 64 \
+  --learning-starts 8000 \
   --eval-every 80000 \
   --checkpoint-every 40000 \
   --num-eval-episodes 64 \
-  --cfg.actor-entropy-weight 0.0005 \
+  --cfg.actor-entropy-weight 0.0003 \
   --seq-length 64 \
   --batch-size 32 \
   --total-steps 1600000 \
