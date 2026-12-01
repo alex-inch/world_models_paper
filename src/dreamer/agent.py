@@ -11,7 +11,7 @@ from flax import nnx
 from gymnasium import Env
 from gymnasium.spaces import Box
 from gymnasium.vector import VectorEnv
-from jaxtyping import Array, Bool, Float
+from jaxtyping import Array, Bool, Float, UInt8
 from numpy.typing import ArrayLike
 from typing_extensions import TypedDict
 
@@ -22,7 +22,9 @@ from dreamer.wm import DreamerBatch, DreamerConfig, DreamerWM
 from dreamer.wm.rssm import RSSMCarry
 
 type Observation = (
-    Float[Array | np.ndarray, "... D"] | Float[Array | np.ndarray, "... H W C"]
+    Float[Array | np.ndarray, "... D"]
+    | Float[Array | np.ndarray, "... H W C"]
+    | UInt8[Array | np.ndarray, "... H W C"]
 )
 
 
@@ -75,12 +77,21 @@ class _Learner(nnx.Module):
         self.critic_optimizer = make_optimizer(self.critic, critic_lr)
 
 
+def _prepare_observation(obs: Array) -> Float[Array, "..."]:
+    """Convert raw uint8 images to [-0.5, 0.5] float32 on-device; pass floats through."""
+    if obs.dtype == jnp.uint8:
+        return obs.astype(jnp.float32) / 255.0 - 0.5
+    return obs
+
+
 @nnx.jit(static_argnames=("deterministic",))
 def _predict(
     world_model: DreamerWM,
     actor: Actor,
     carry: RSSMCarry,
-    observation: Float[Array, "B D"] | Float[Array, "B H W C"],
+    observation: Float[Array, "B D"]
+    | Float[Array, "B H W C"]
+    | UInt8[Array, "B H W C"],
     prev_action: Float[Array, "B A"],
     is_first: Bool[Array, " B"],
     key: Array,
@@ -89,7 +100,7 @@ def _predict(
     deterministic: bool,
 ) -> tuple[RSSMCarry, Float[Array, "B A"]]:
     # Encode the observation and advance the recurrent RSSM state by one step
-    embedding = world_model.encoder(observation)
+    embedding = world_model.encoder(_prepare_observation(observation))
     carry, _ = world_model.rssm.unroll(
         carry, (embedding[:, None], prev_action[:, None], is_first[:, None])
     )
@@ -127,7 +138,8 @@ def _train_step(
     tuple[Float[Array, "B T H"], Float[Array, "B T Z"]],
     ReturnScaleState,
 ]:
-    # World model update
+    # World model update (normalise uint8 images on-device)
+    batch = replace(batch, observation=_prepare_observation(batch.observation))
     (wm_loss, (losses, states)), wm_grads = _wm_grad(
         learner.world_model, batch, initial_state
     )
@@ -301,8 +313,14 @@ class Dreamer:
         self._key, key = jax.random.split(self._key)
         return key
 
-    def _observations(self, obs: Observation) -> Float[np.ndarray, "B ..."]:
-        return np.asarray(obs, dtype=np.float32).reshape((-1, *self.observation_shape))
+    def _observations(
+        self, obs: Observation
+    ) -> Float[np.ndarray, "B ..."] | UInt8[np.ndarray, "B ..."]:
+        arr = np.asarray(obs)
+        # Keep uint8 images compact in host replay; cast everything else to float32
+        if arr.dtype != np.uint8:
+            arr = arr.astype(np.float32, copy=False)
+        return arr.reshape((-1, *self.observation_shape))
 
     def _initialize(self, num_envs: int) -> None:
         self._num_envs = num_envs

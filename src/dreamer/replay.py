@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 import jax.numpy as jnp
 import numpy as np
-from jaxtyping import Array, Bool, Float, Int, Shaped
+from jaxtyping import Array, Bool, Float, Int, Shaped, UInt8
 
 from dreamer.wm import DreamerBatch
 from dreamer.wm.rssm import RSSMCarry
@@ -51,9 +51,13 @@ class ReplayBuffer:
     def add(
         self,
         *,
-        obs: Float[np.ndarray, "B D"] | Float[np.ndarray, "B H W C"],
+        obs: Float[np.ndarray, "B D"]
+        | Float[np.ndarray, "B H W C"]
+        | UInt8[np.ndarray, "B H W C"],
         action: Float[np.ndarray, "B A"],
-        next_obs: Float[np.ndarray, "B D"] | Float[np.ndarray, "B H W C"],
+        next_obs: Float[np.ndarray, "B D"]
+        | Float[np.ndarray, "B H W C"]
+        | UInt8[np.ndarray, "B H W C"],
         reward: Float[np.ndarray, " B"],
         terminated: Bool[np.ndarray, " B"],
         truncated: Bool[np.ndarray, " B"],

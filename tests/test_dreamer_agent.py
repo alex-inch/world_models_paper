@@ -98,3 +98,27 @@ def test_prediction_resets_memory_per_environment() -> None:
     agent.predict(obs)
     assert agent._pending is not None
     np.testing.assert_array_equal(agent._pending["is_first"], [True, True])
+
+
+def test_uint8_images_stay_uint8_in_replay_and_train() -> None:
+    agent = Dreamer(
+        (64, 64, 3),
+        3,
+        config=small_config("float32", "image"),
+        batch_size=2,
+        sequence_length=2,
+        imagination_horizon=2,
+        replay_capacity=12,
+        learning_starts=0,
+    )
+    obs = np.full((2, 64, 64, 3), 127, dtype=np.uint8)
+    for step in range(3):
+        action = agent.predict(obs)
+        next_obs = np.full((2, 64, 64, 3), 127 + step, dtype=np.uint8)
+        agent.observe(obs, action, next_obs, [1.0, 0.0], [False, False])
+        obs = next_obs
+    assert agent.replay.data["obs"].dtype == np.uint8
+    assert agent.replay.data["next_obs"].dtype == np.uint8
+    metrics = agent.train(num_updates=1)
+    assert metrics["updates"] == 1
+    assert all(np.isfinite(value) for value in metrics.values())

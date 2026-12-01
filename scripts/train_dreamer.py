@@ -13,7 +13,7 @@ import gymnasium as gym
 import jax
 import numpy as np
 from flax import nnx
-from jaxtyping import Float, UInt8
+from jaxtyping import UInt8
 from loguru import logger
 
 import wandb
@@ -23,7 +23,7 @@ from dreamer.checkpoints import save_checkpoint
 from dreamer.diagnostics import evaluate_rollouts
 from dreamer.wm import DreamerBatch
 from wm.envs import CONTROLLER_TRAINING_ENV_SPEC
-from wm.utils.obs import crop_obs, normalise_obs
+from wm.utils.obs import crop_obs
 
 
 @chex.dataclass(frozen=True)  # freeze so it's hashable
@@ -54,7 +54,8 @@ class TrainArgs:
     imagination_horizon: int = 15
 
     # Eval, checkpointing & debugging
-    eval_every: int = 10_000  # intervals count total env transitions
+    log_every: int = 1_000  # intervals count total env transitions
+    eval_every: int = 10_000
     checkpoint_every: int = 20_000
     num_eval_episodes: int = 64
     checkpoint_dir: str = "experiments/dreamer/checkpoints"
@@ -63,8 +64,9 @@ class TrainArgs:
 
 def image_observation(
     observation: UInt8[np.ndarray, "H W C"],
-) -> Float[np.ndarray, "64 64 3"]:
-    return normalise_obs(crop_obs(observation)) - 0.5
+) -> UInt8[np.ndarray, "64 64 3"]:
+    # Keep images as uint8 in host replay; Dreamer normalises to [-0.5, 0.5] on-device.
+    return crop_obs(observation)
 
 
 def make_env(args: TrainArgs, *, prepare_observations: bool = True) -> gym.Env:
@@ -81,7 +83,7 @@ def make_env(args: TrainArgs, *, prepare_observations: bool = True) -> gym.Env:
         env = gym.wrappers.TransformObservation(
             env,
             image_observation,
-            gym.spaces.Box(-0.5, 0.5, (64, 64, 3), dtype=np.float32),
+            gym.spaces.Box(0, 255, (64, 64, 3), dtype=np.uint8),
         )
     return env
 
@@ -292,10 +294,31 @@ def train(
 
     observations, _ = envs.reset(seed=args.seed)
     episode_returns = np.zeros(envs.num_envs)
+    last_log = 0
     last_eval = 0
     last_checkpoint = 0
     fixed_eval_batch = None
+    pending_metrics: list[dict[str, float | int]] = []
     vector_step = 0
+
+    def flush_train_metrics() -> None:
+        if not pending_metrics:
+            return
+        latest = pending_metrics[-1]
+        counters = {"updates", "replay_size", "env_steps", "gradient_steps"}
+        averaged: dict[str, float | int] = {
+            name: float(np.mean([m[name] for m in pending_metrics]))
+            for name in latest
+            if name not in counters
+        }
+        averaged.update(
+            updates=int(sum(m["updates"] for m in pending_metrics)),
+            replay_size=latest["replay_size"],
+            env_steps=latest["env_steps"],
+            gradient_steps=latest["gradient_steps"],
+        )
+        run.log(averaged)
+        pending_metrics.clear()
 
     # Main training loop
     while agent.env_steps < args.total_steps:
@@ -324,12 +347,18 @@ def train(
         # Model & behaviour learning
         vector_step += 1
         should_train = vector_step % args.train_every == 0
+        should_log = agent.env_steps - last_log >= args.log_every
         should_checkpoint = agent.env_steps - last_checkpoint >= args.checkpoint_every
         should_eval = agent.env_steps - last_eval >= args.eval_every
 
         if should_train:
-            metrics = agent.train(num_updates=args.updates_per_train)
-            run.log(metrics)
+            train_metrics = agent.train(num_updates=args.updates_per_train)
+            if train_metrics["updates"] > 0:
+                pending_metrics.append(train_metrics)
+
+        if should_log:
+            flush_train_metrics()
+            last_log = agent.env_steps
 
         # Periodic checkpointing & evaluation
         if should_checkpoint:
@@ -343,7 +372,8 @@ def train(
             run.log({**metrics, "env_steps": agent.env_steps})
             last_eval = agent.env_steps
 
-    # Final checkpoint & evaluation
+    # Final logging, checkpoint & evaluation
+    flush_train_metrics()
     if last_checkpoint != agent.env_steps:
         checkpoint(agent, args, run, started, checkpoint_root)
 
