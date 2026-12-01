@@ -4,8 +4,10 @@ requires-python = ">=3.13"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
     "python_full_version >= '3.14' and sys_platform == 'emscripten'",
-    "python_full_version >= '3.14' and sys_platform != 'emscripten' and sys_platform != 'win32'",
-    "python_full_version < '3.14'",
+    "python_full_version >= '3.14' and sys_platform == 'linux'",
+    "python_full_version >= '3.14' and sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32'",
+    "python_full_version < '3.14' and sys_platform == 'linux'",
+    "python_full_version < '3.14' and sys_platform != 'linux'",
 ]
 
 [[package]]
@@ -3391,6 +3393,8 @@ dependencies = [
     { name = "h5py" },
     { name = "ipykernel" },
     { name = "jax" },
+    { name = "jax", extra = ["cuda12"], marker = "sys_platform == 'linux'" },
+    { name = "jax-mps", marker = "sys_platform == 'darwin'" },
     { name = "jaxlib" },
     { name = "jaxtyping" },
     { name = "loguru" },
@@ -3412,14 +3416,6 @@ dependencies = [
     { name = "zarr" },
 ]
 
-[package.optional-dependencies]
-cuda = [
-    { name = "jax", extra = ["cuda12"], marker = "sys_platform == 'linux'" },
-]
-mps = [
-    { name = "jax-mps", marker = "sys_platform == 'darwin'" },
-]
-
 [package.metadata]
 requires-dist = [
     { name = "chex", specifier = ">=0.1.91" },
@@ -3433,8 +3429,8 @@ requires-dist = [
     { name = "h5py", specifier = ">=3.16.0" },
     { name = "ipykernel", specifier = ">=7.3.0" },
     { name = "jax", specifier = "==0.11.1" },
-    { name = "jax", extras = ["cuda12"], marker = "sys_platform == 'linux' and extra == 'cuda'", specifier = "==0.11.1" },
-    { name = "jax-mps", marker = "sys_platform == 'darwin' and extra == 'mps'", specifier = "==0.11.1" },
+    { name = "jax", extras = ["cuda12"], marker = "sys_platform == 'linux'", specifier = "==0.11.1" },
+    { name = "jax-mps", marker = "sys_platform == 'darwin'", specifier = "==0.11.1" },
     { name = "jaxlib", specifier = "==0.11.1" },
     { name = "jaxtyping", specifier = ">=0.3.10" },
     { name = "loguru", specifier = ">=0.7.3" },
@@ -3455,7 +3451,6 @@ requires-dist = [
     { name = "wandb", extras = ["media"], specifier = ">=0.31.0" },
     { name = "zarr", specifier = ">=3.2.1" },
 ]
-provides-extras = ["mps", "cuda"]
 
 [[package]]
 name = "wrapt"

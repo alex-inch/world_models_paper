@@ -16,6 +16,8 @@ dependencies = [
     "h5py>=3.16.0",
     "ipykernel>=7.3.0",
     "jax==0.11.1",
+    "jax[cuda12]==0.11.1; sys_platform == 'linux'",
+    "jax-mps==0.11.1; sys_platform == 'darwin'",
     "jaxlib==0.11.1",
     "jaxtyping>=0.3.10",
     "loguru>=0.7.3",
@@ -35,14 +37,6 @@ dependencies = [
     "tyro>=1.0.14",
     "wandb[media]>=0.31.0",
     "zarr>=3.2.1",
-]
-
-[project.optional-dependencies]
-mps = [
-    "jax-mps==0.11.1; sys_platform == 'darwin'",
-]
-cuda = [
-    "jax[cuda12]==0.11.1 ; sys_platform == 'linux'",
 ]
 
 [build-system]
