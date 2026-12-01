@@ -18,11 +18,11 @@ srun .venv/bin/python -u scripts/train_dreamer.py \
   --train-every 8 \
   --updates-per-train 64 \
   --learning-starts 8000 \
-  --eval-every 80000 \
-  --checkpoint-every 40000 \
+  --eval-every 10000 \
+  --checkpoint-every 10000 \
   --num-eval-episodes 64 \
   --cfg.actor-entropy-weight 0.0003 \
   --seq-length 64 \
   --batch-size 32 \
-  --total-steps 1600000 \
+  --total-steps 800000 \
   --cfg.dtype bfloat16
